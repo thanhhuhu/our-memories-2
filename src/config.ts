@@ -1,6 +1,6 @@
 /** ⭐ Edit these to make the app yours. */
 export const couple = {
   names: 'You & Me',
-  startDate: '2023-02-14', // the day it all started (YYYY-MM-DD)
+  startDate: '2022-05-04', // the day it all started (YYYY-MM-DD)
   initials: ['Y', 'M'] as const,
 };

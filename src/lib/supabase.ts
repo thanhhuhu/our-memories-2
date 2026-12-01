@@ -4,8 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
+const rawUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+// Keep only "https://xxxx.supabase.co" even if a path like /rest/v1/ was pasted.
+const url = rawUrl ? new URL(rawUrl).origin : undefined;
+const key = process.env.EXPO_PUBLIC_SUPABASE_KEY?.trim();
 
 /**
  * `null` when the env vars are missing → the app runs in local demo mode.

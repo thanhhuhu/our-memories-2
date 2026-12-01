@@ -10,6 +10,7 @@ import { AppText, Card, IconButton, MemoryPhoto, MetaChip } from '@/components/u
 import { colors, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
 import { confirm, notify } from '@/utils/confirm';
+import { errorMessage } from '@/utils/errors';
 import { formatDate } from '@/utils/date';
 
 const HEIGHT = 430;
@@ -42,7 +43,7 @@ export default function MemoryScreen() {
       await deleteMemory(memory.id);
       router.back();
     } catch (e) {
-      notify('Could not delete', e instanceof Error ? e.message : String(e));
+      notify('Could not delete', errorMessage(e));
     }
   };
 
