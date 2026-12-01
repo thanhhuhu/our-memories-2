@@ -10,6 +10,7 @@ import { colors, fonts, spacing, type Tone } from '@/constants/theme';
 import { useMemories } from '@/data/store';
 import { pickPhotos, uploadPhoto, type PickedPhoto } from '@/lib/photos';
 import { notify } from '@/utils/confirm';
+import { errorMessage } from '@/utils/errors';
 import { isValidISO, toISO, today } from '@/utils/date';
 
 const TONES: Tone[] = ['rose', 'peach', 'lavender', 'sky', 'sage', 'sunset'];
@@ -40,7 +41,7 @@ export default function NewMemoryScreen() {
       const picked = await pickPhotos(MAX_PHOTOS - photos.length);
       setPhotos((prev) => [...prev, ...picked].slice(0, MAX_PHOTOS));
     } catch (e) {
-      notify('Could not open photos', e instanceof Error ? e.message : String(e));
+      notify('Could not open photos', errorMessage(e));
     } finally {
       setPicking(false);
     }
@@ -69,7 +70,7 @@ export default function NewMemoryScreen() {
       router.push({ pathname: '/memory/[id]', params: { id: created.id } });
     } catch (e) {
       setProgress(null);
-      notify('Could not save', e instanceof Error ? e.message : String(e));
+      notify('Could not save', errorMessage(e));
     }
   };
 

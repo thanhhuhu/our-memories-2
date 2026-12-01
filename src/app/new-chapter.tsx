@@ -10,6 +10,7 @@ import { AppText, Button } from '@/components/ui';
 import { colors, fonts, spacing, tones, type Tone } from '@/constants/theme';
 import { useMemories } from '@/data/store';
 import { notify } from '@/utils/confirm';
+import { errorMessage } from '@/utils/errors';
 import { isValidISO, toISO, today } from '@/utils/date';
 
 export default function NewChapterScreen() {
@@ -39,7 +40,7 @@ export default function NewChapterScreen() {
       });
       router.back();
     } catch (e) {
-      notify('Could not save', e instanceof Error ? e.message : String(e));
+      notify('Could not save', errorMessage(e));
       setBusy(false);
     }
   };
