@@ -1,0 +1,151 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText, Card, IconButton, MemoryPhoto, MetaChip } from '@/components/ui';
+import { colors, spacing } from '@/constants/theme';
+import { useMemories } from '@/data/store';
+import { confirm, notify } from '@/utils/confirm';
+import { formatDate } from '@/utils/date';
+
+const HEIGHT = 430;
+
+export default function MemoryScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { memories, chapters, deleteMemory } = useMemories();
+  const insets = useSafeAreaInsets();
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const memory = memories.find((m) => m.id === id);
+
+  if (!memory) {
+    return (
+      <View style={styles.missing}>
+        <AppText>Memory not found.</AppText>
+        <Pressable onPress={() => router.replace('/home')}>
+          <AppText color={colors.accent}>Go home</AppText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const chapter = chapters.find((c) => c.id === memory.chapterId);
+  const slides: (string | undefined)[] = memory.photos.length ? memory.photos : [undefined];
+
+  const remove = async () => {
+    if (!(await confirm('Delete this memory?', 'This also deletes its photos. It cannot be undone.'))) return;
+    try {
+      await deleteMemory(memory.id);
+      router.back();
+    } catch (e) {
+      notify('Could not delete', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <StatusBar style="light" />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 }}>
+        <View style={{ height: HEIGHT }}>
+          {width > 0 && (
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+              scrollEventThrottle={32}>
+              {slides.map((path, i) => (
+                <MemoryPhoto key={path ?? i} path={path} tone={memory.tone} radius={0} iconSize={36} style={{ width, height: HEIGHT }} />
+              ))}
+            </ScrollView>
+          )}
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(61,44,46,0.25)', 'rgba(61,44,46,0)', 'rgba(61,44,46,0.45)']}
+            locations={[0, 0.45, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          {slides.length > 1 && (
+            <View pointerEvents="none" style={styles.dots}>
+              {slides.map((_, i) => (
+                <View key={i} style={[styles.dot, i === page && styles.dotActive]} />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.sheet}>
+          <View style={styles.chips}>
+            <MetaChip icon="calendar-outline" label={formatDate(memory.date)} />
+            {memory.location ? <MetaChip icon="location-outline" label={memory.location} /> : null}
+            {chapter ? <MetaChip icon="time-outline" label={chapter.title} /> : null}
+          </View>
+          <AppText variant="titleLarge">{memory.title}</AppText>
+          {memory.story ? <AppText color={colors.textSecondary}>{memory.story}</AppText> : null}
+
+          {memory.song && (
+            <Card style={styles.song}>
+              <View style={styles.play}>
+                <Ionicons name="musical-note" size={20} color={colors.onAccent} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Our song
+                </AppText>
+                <AppText variant="bodyBold">{memory.song}</AppText>
+              </View>
+            </Card>
+          )}
+
+          {memory.photos.length > 1 && (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {memory.photos.length} photos · swipe the picture above
+            </AppText>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.topBar, { top: insets.top + 8 }]}>
+        <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete memory" />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  dots: { position: 'absolute', bottom: 46, alignSelf: 'center', flexDirection: 'row', gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
+  dotActive: { width: 20, backgroundColor: colors.onAccent },
+  sheet: {
+    marginTop: -26,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.screen,
+    paddingTop: 28,
+    gap: 14,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  song: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
+  play: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBar: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+});

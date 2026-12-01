@@ -1,0 +1,108 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { MemoryRow, TimelineRow } from '@/components/timeline';
+import { AppText, CoupleAvatars, IconButton, MemoryPhoto } from '@/components/ui';
+import { colors, spacing } from '@/constants/theme';
+import { byDateAsc, useMemories } from '@/data/store';
+import { formatRange, memoriesLabel } from '@/utils/date';
+
+const COVER = 360;
+
+export default function ChapterScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { chapters, memories } = useMemories();
+  const insets = useSafeAreaInsets();
+  const chapter = chapters.find((c) => c.id === id);
+
+  if (!chapter) {
+    return (
+      <View style={styles.missing}>
+        <AppText>Chapter not found.</AppText>
+      </View>
+    );
+  }
+
+  const items = memories.filter((m) => m.chapterId === chapter.id).sort(byDateAsc);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style="light" />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 }}>
+        <View style={{ height: COVER }}>
+          <MemoryPhoto path={items.find((m) => m.photos.length)?.photos[0]} tone={chapter.tone} radius={0} iconSize={36} style={StyleSheet.absoluteFill} />
+          <LinearGradient
+            colors={['rgba(61,44,46,0.25)', 'rgba(61,44,46,0)', 'rgba(61,44,46,0.6)']}
+            locations={[0, 0.45, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.coverTitle}>
+            <AppText variant="titleLarge" color={colors.onAccent}>
+              {chapter.title}
+            </AppText>
+            <View style={styles.meta}>
+              <Ionicons name="calendar-outline" size={15} color={colors.onAccent} />
+              <AppText variant="caption" color={colors.onAccent}>
+                {formatRange(chapter.startDate, chapter.endDate)} · {memoriesLabel(items.length)}
+              </AppText>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.sheet}>
+          <View style={styles.sheetHeader}>
+            <AppText variant="titleMedium">Chapter journal</AppText>
+            <CoupleAvatars size={30} />
+          </View>
+          <AppText color={colors.textSecondary}>{chapter.description}</AppText>
+
+          <View style={{ marginTop: 4 }}>
+            {items.map((m, i) => (
+              <TimelineRow key={m.id} last={i === items.length - 1}>
+                <MemoryRow
+                  memory={m}
+                  onPress={() => router.push({ pathname: '/memory/[id]', params: { id: m.id } })}
+                />
+              </TimelineRow>
+            ))}
+            {items.length === 0 && (
+              <AppText color={colors.textSecondary}>No memories here yet — tap + to add one.</AppText>
+            )}
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.topBar, { top: insets.top + 8 }]}>
+        <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="share-outline" size={40} background="rgba(255,255,255,0.85)" accessibilityLabel="Share" />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  coverTitle: { position: 'absolute', left: spacing.screen, right: spacing.screen, bottom: 52, gap: 6 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sheet: {
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.screen,
+    paddingTop: 28,
+    gap: 16,
+  },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topBar: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+});

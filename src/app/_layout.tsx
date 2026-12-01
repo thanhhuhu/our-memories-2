@@ -1,18 +1,77 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold } from '@expo-google-fonts/be-vietnam-pro';
+import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { LoginScreen } from '@/components/login';
+import { colors } from '@/constants/theme';
+import { MemoriesProvider, useMemories } from '@/data/store';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    PlayfairDisplay_600SemiBold,
+    PlayfairDisplay_700Bold,
+    BeVietnamPro_400Regular,
+    BeVietnamPro_500Medium,
+    BeVietnamPro_600SemiBold,
+  });
+
+  useEffect(() => {
+    if (loaded || error) SplashScreen.hideAsync();
+  }, [loaded, error]);
+
+  if (!loaded && !error) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <MemoriesProvider>
+      <StatusBar style="dark" />
+      {/* On a wide (desktop) browser the app sits in a phone-width column. */}
+      <View style={styles.page}>
+        <View style={styles.app}>
+          <Gate />
+        </View>
+      </View>
+    </MemoriesProvider>
   );
 }
+
+function Gate() {
+  const { status } = useMemories();
+  if (status === 'loading') {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+  if (status === 'signedOut') return <LoginScreen />;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="chapter/[id]" />
+      <Stack.Screen name="memory/[id]" />
+      <Stack.Screen name="new-memory" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="new-chapter" options={{ presentation: 'modal' }} />
+    </Stack>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: Platform.OS === 'web' ? '#F6E1DF' : colors.bg, alignItems: 'center' },
+  app: {
+    flex: 1,
+    width: '100%',
+    maxWidth: Platform.OS === 'web' ? 480 : undefined,
+    backgroundColor: colors.bg,
+    overflow: 'hidden',
+    ...(Platform.OS === 'web' ? { boxShadow: '0px 0px 40px rgba(201, 107, 122, 0.15)' } : null),
+  },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});

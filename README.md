@@ -1,56 +1,98 @@
-# Welcome to your Expo app 👋
+# Our Memories 💕 — web app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Web app lưu kỷ niệm của hai người, dùng chung trên Android (Chrome) và iPhone (Safari).
+Làm bằng Expo + React Native Web + TypeScript, dữ liệu lưu trên **Supabase**, deploy lên **Vercel**.
 
-## Get started
+---
 
-1. Install dependencies
+## 1. Chạy thử trên máy (Windows)
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Cần **Node.js LTS** (https://nodejs.org). Mở thư mục này bằng WebStorm, mở Terminal:
 
 ```bash
-npm run reset-project
+npm install
+npx expo start --web
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Trình duyệt mở `http://localhost:8081`. Chưa cấu hình Supabase thì app chạy ở **chế độ demo**:
+dữ liệu mẫu, chỉ lưu trên trình duyệt này (ảnh trong chế độ demo mất khi tải lại trang).
 
-### Other setup steps
+Xem như trên điện thoại: nhấn **F12 → Ctrl + Shift + M** trong Chrome.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+---
 
-## Learn more
+## 2. Tạo database Supabase (miễn phí, ~10 phút)
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Vào https://supabase.com → **Start your project** → tạo project mới (Region: **Singapore** cho nhanh).
+2. **SQL Editor → New query** → dán toàn bộ file `supabase/schema.sql` → **Run**.
+   (Tạo bảng `chapters`, `memories`, kho ảnh `photos` riêng tư và phân quyền chỉ cho hai bạn.)
+3. **Authentication → Users → Add user → Create new user**: tạo **2 tài khoản** (email + mật khẩu)
+   cho bạn và người yêu. Bật "Auto Confirm User".
+4. Quay lại **SQL Editor**, chạy dòng này để cho hai tài khoản vào app:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+   ```sql
+   insert into public.members (user_id) select id from auth.users on conflict do nothing;
+   ```
 
-## Join the community
+5. **Authentication → Sign In / Providers**: tắt **Allow new users to sign up** để người lạ không tự đăng ký được.
+6. **Project Settings → API Keys**: copy **Project URL** và **Publishable key** (hoặc `anon` key).
+7. Trong thư mục project, copy `.env.example` thành `.env` rồi điền:
 
-Join our community of developers creating universal apps.
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_xxx
+   ```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+8. Chạy lại `npx expo start --web` → màn hình đăng nhập hiện ra → đăng nhập bằng tài khoản vừa tạo.
+
+> Lưu ý gói miễn phí: project bị **tạm dừng nếu 1 tuần không ai dùng** (vào dashboard bấm Restore là chạy lại),
+> và có **1 GB cho ảnh** — app tự nén ảnh xuống ~200–400 KB/ảnh nên đủ cho vài nghìn ảnh.
+
+---
+
+## 3. Đưa lên mạng bằng Vercel (miễn phí)
+
+1. Đẩy project lên **GitHub** (WebStorm: *Git → GitHub → Share Project on GitHub*). File `.env` **không** bị đẩy lên — đúng như mong muốn.
+2. Vào https://vercel.com → đăng nhập bằng GitHub → **Add New → Project** → chọn repo.
+3. Mục **Environment Variables**: thêm `EXPO_PUBLIC_SUPABASE_URL` và `EXPO_PUBLIC_SUPABASE_KEY` (giá trị như trong `.env`).
+4. Bấm **Deploy**. Cấu hình build đã có sẵn trong `vercel.json`. Xong sẽ có link dạng `https://our-memories-xxx.vercel.app`.
+5. Mỗi lần bạn push code mới lên GitHub, Vercel tự cập nhật web.
+
+---
+
+## 4. Cài lên điện thoại như app
+
+- **Android (Chrome):** mở link → menu ⋮ → **Thêm vào màn hình chính / Cài đặt ứng dụng**.
+- **iPhone (Safari):** mở link → nút **Chia sẻ** → **Thêm vào Màn hình chính**.
+
+App mở toàn màn hình với icon trái tim, đăng nhập một lần là nhớ. Khi một người thêm kỷ niệm, máy kia tự cập nhật.
+
+---
+
+## Cấu trúc
+
+```
+src/
+  config.ts             ⭐ tên hai bạn, ngày bắt đầu yêu, chữ cái avatar
+  app/                  mỗi file là một màn hình (Expo Router)
+    (tabs)/home.tsx     Trang chủ: số ngày bên nhau, kỷ niệm gần đây
+    (tabs)/journey.tsx  Timeline các giai đoạn (+ tạo giai đoạn mới)
+    (tabs)/us.tsx       Thống kê, trạng thái đồng bộ, đăng xuất
+    chapter/[id].tsx    Chi tiết giai đoạn
+    memory/[id].tsx     Chi tiết kỷ niệm (vuốt ảnh, xoá)
+    new-memory.tsx      Thêm kỷ niệm + chọn ảnh từ thư viện
+    new-chapter.tsx     Thêm giai đoạn
+  components/           UI dùng chung, màn hình đăng nhập, ô chọn ngày
+  data/store.tsx        dữ liệu: Supabase (cloud) hoặc trình duyệt (demo)
+  lib/supabase.ts       kết nối Supabase, link ảnh riêng tư
+  lib/photos.ts         chọn ảnh, nén, upload
+supabase/schema.sql     bảng + bảo mật + kho ảnh
+public/                 manifest, icon để "Thêm vào màn hình chính"
+```
+
+## Ý tưởng làm tiếp
+
+- Sửa kỷ niệm / giai đoạn đã tạo.
+- Tab **Map**: bản đồ những nơi đã đi (Leaflet / Google Maps).
+- Nhắc ngày kỷ niệm qua email (Supabase Edge Functions + cron).
+- Sau này muốn app thật trên App Store / Google Play: cùng code này, build bằng `eas build`.
