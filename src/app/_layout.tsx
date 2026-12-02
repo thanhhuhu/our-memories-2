@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BeVietnamPro_400Regular, BeVietnamPro_500Medium, BeVietnamPro_600SemiBold } from '@expo-google-fonts/be-vietnam-pro';
 import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { useFonts } from 'expo-font';
@@ -16,6 +17,9 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
+    // Load the icon font up front: otherwise every <Ionicons> starts its own download,
+    // and on a slow dev server that throws an uncaught "timed out" error.
+    ...Ionicons.font,
     PlayfairDisplay_600SemiBold,
     PlayfairDisplay_700Bold,
     BeVietnamPro_400Regular,
