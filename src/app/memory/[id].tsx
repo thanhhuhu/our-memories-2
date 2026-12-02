@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -7,7 +6,9 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthorChip } from '@/components/author';
-import { AppText, Card, IconButton, MemoryPhoto, MetaChip } from '@/components/ui';
+import { CommentThread, HeartBar } from '@/components/comments';
+import { SongPlayer } from '@/components/song-player';
+import { AppText, IconButton, MemoryPhoto, MetaChip } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
 import { confirm, notify } from '@/utils/confirm';
@@ -96,25 +97,17 @@ export default function MemoryScreen() {
           <AppText variant="titleLarge">{memory.title}</AppText>
           {memory.story ? <AppText color={colors.textSecondary}>{memory.story}</AppText> : null}
 
-          {memory.song && (
-            <Card style={styles.song}>
-              <View style={styles.play}>
-                <Ionicons name="musical-note" size={20} color={colors.onAccent} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  Our song
-                </AppText>
-                <AppText variant="bodyBold">{memory.song}</AppText>
-              </View>
-            </Card>
-          )}
+          {(memory.song || memory.songUrl) && <SongPlayer title={memory.song} url={memory.songUrl} />}
 
           {memory.photos.length > 1 && (
             <AppText variant="caption" color={colors.textSecondary}>
               {memory.photos.length} photos · swipe or tap the picture to view
             </AppText>
           )}
+
+          <View style={styles.divider} />
+          <HeartBar memoryId={memory.id} />
+          <CommentThread memoryId={memory.id} />
         </View>
       </ScrollView>
 
@@ -150,15 +143,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  song: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18 },
-  play: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: 6 },
   actions: { flexDirection: 'row', gap: 10 },
   topBar: {
     position: 'absolute',

@@ -1,5 +1,6 @@
 -- Our Memories — Supabase schema
 -- Run this whole file once in Supabase → SQL Editor → New query → Run.
+-- Then run every file in supabase/migrations/ in number order (each is safe to re-run).
 
 -- 1) Who is allowed in: only the two of you ---------------------------------
 create table if not exists public.members (

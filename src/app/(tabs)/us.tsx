@@ -1,22 +1,38 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Avatar, Button, Card, CoupleAvatars } from '@/components/ui';
+import { CouplePhotos, PersonAvatar } from '@/components/author';
+import { AppText, Button, Card } from '@/components/ui';
 import { couple } from '@/config';
 import { colors, fonts, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
+import { pickAvatar } from '@/lib/photos';
 import { notify } from '@/utils/confirm';
 import { formatDate, memoriesLabel } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 
 export default function UsScreen() {
-  const { mode, session, chapters, memories, people, signOut, setMyName, error } = useMemories();
+  const { mode, session, me: myId, chapters, memories, bucket, people, signOut, setMyName, setMyAvatar, error, missing } = useMemories();
   const photos = memories.reduce((n, m) => n + m.photos.length, 0);
-  const me = session ? people[session.user.id] : undefined;
+  const me = people[myId];
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const changeAvatar = async () => {
+    try {
+      const uri = await pickAvatar();
+      if (!uri) return;
+      setUploading(true);
+      await setMyAvatar(uri);
+    } catch (e) {
+      notify('Could not update photo', errorMessage(e));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   useEffect(() => {
     if (me) setName(me.name);
@@ -38,7 +54,7 @@ export default function UsScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <CoupleAvatars size={72} />
+          <CouplePhotos size={72} />
           <AppText variant="titleLarge">{couple.names}</AppText>
           <AppText variant="caption" color={colors.textSecondary}>
             Together since {formatDate(couple.startDate)}
@@ -49,6 +65,7 @@ export default function UsScreen() {
           <Stat value={String(chapters.length)} label="chapters" />
           <Stat value={String(memories.length)} label={memoriesLabel(memories.length).split(' ')[1]} />
           <Stat value={String(photos)} label="photos" />
+          <Stat value={`${bucket.filter((b) => b.done).length}/${bucket.length}`} label="wishes" />
         </Card>
 
         <Card style={styles.row}>
@@ -67,14 +84,23 @@ export default function UsScreen() {
           </View>
         </Card>
 
-        {mode === 'cloud' && (
+        {me && (
           <Card style={styles.nameCard}>
-            <AppText variant="bodyBold">Your name</AppText>
+            <AppText variant="bodyBold">Your profile</AppText>
             <AppText variant="caption" color={colors.textSecondary}>
-              Shown as &quot;Added by …&quot; on the memories you add.
+              Your photo and name show on the memories and notes you add.
             </AppText>
             <View style={styles.nameRow}>
-              {me ? <Avatar letter={(name.trim() || me.name).charAt(0).toUpperCase()} tone={me.tone} size={40} /> : null}
+              <Pressable onPress={changeAvatar} disabled={uploading} accessibilityLabel="Change profile photo">
+                <PersonAvatar person={me} size={64} />
+                <View style={styles.camera}>
+                  {uploading ? (
+                    <ActivityIndicator size="small" color={colors.onAccent} />
+                  ) : (
+                    <Ionicons name="camera" size={14} color={colors.onAccent} />
+                  )}
+                </View>
+              </Pressable>
               <TextInput
                 value={name}
                 onChangeText={setName}
@@ -85,6 +111,15 @@ export default function UsScreen() {
               />
             </View>
             <Button label={saving ? 'Saving…' : 'Save name'} variant="secondary" onPress={saveName} disabled={saving} />
+          </Card>
+        )}
+
+        {missing.length > 0 && (
+          <Card style={[styles.row, { backgroundColor: colors.soft }]}>
+            <Ionicons name="construct-outline" size={22} color={colors.accent} />
+            <AppText variant="caption" color={colors.text} style={{ flex: 1 }}>
+              Some features need a database update. In Supabase → SQL Editor, run: {missing.map((m) => `supabase/migrations/${m}`).join(', ')}
+            </AppText>
           </Card>
         )}
 
@@ -118,6 +153,19 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 8, marginBottom: 8 },
   stats: { flexDirection: 'row', paddingVertical: 18 },
   nameCard: { padding: 16, gap: 10 },
+  camera: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.accent,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nameInput: {
     flex: 1,

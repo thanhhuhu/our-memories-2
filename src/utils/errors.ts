@@ -12,6 +12,9 @@ export function errorMessage(e: unknown): string {
   } else msg = String(e);
 
   const lower = msg.toLowerCase();
+  if (/song_url|avatar_path|'?public\.(comments|reactions|bucket_items)'?|relation "public\.(comments|reactions|bucket_items)"/.test(lower)) {
+    return `${msg}\n\nRun supabase/migrations/003_together.sql in Supabase → SQL Editor.`;
+  }
   if (lower.includes('row-level security') || lower.includes('row level security')) {
     return `${msg}\n\nYour account is not allowed yet. In Supabase → SQL Editor run:\ninsert into public.members (user_id) select id from auth.users on conflict do nothing;`;
   }

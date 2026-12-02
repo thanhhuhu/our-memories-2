@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/date-field';
@@ -9,6 +9,7 @@ import { AppText, Button, Chip, MemoryPhoto, type IconName } from '@/components/
 import { colors, fonts, spacing, type Tone } from '@/constants/theme';
 import { useMemories } from '@/data/store';
 import { pickPhotos, uploadPhoto } from '@/lib/photos';
+import { parseSongUrl, youtubeSearchUrl } from '@/lib/song';
 import { notify } from '@/utils/confirm';
 import { isValidISO, toISO, today } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
@@ -21,17 +22,20 @@ type FormPhoto = { key: string; path?: string; uri?: string };
 
 /** 06 · Add memory — or edit one with `/new-memory?id=…` */
 export default function MemoryFormScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const { chapters, memories, addMemory, updateMemory } = useMemories();
+  const params = useLocalSearchParams<{ id?: string; chapterId?: string; title?: string; bucketId?: string }>();
+  const { id } = params;
+  const { chapters, memories, addMemory, updateMemory, setBucketDone } = useMemories();
   const editing = id ? memories.find((m) => m.id === id) : undefined;
   const ongoing = chapters.find((c) => !c.endDate) ?? chapters[chapters.length - 1];
 
-  const [title, setTitle] = useState(editing?.title ?? '');
+  const [title, setTitle] = useState(editing?.title ?? params.title ?? '');
   const [date, setDate] = useState(editing?.date ?? toISO(today()));
   const [location, setLocation] = useState(editing?.location ?? '');
   const [story, setStory] = useState(editing?.story ?? '');
   const [song, setSong] = useState(editing?.song ?? '');
-  const [chapterId, setChapterId] = useState(editing?.chapterId ?? ongoing?.id ?? '');
+  const [songUrl, setSongUrl] = useState(editing?.songUrl ?? '');
+  const presetChapter = params.chapterId && chapters.some((c) => c.id === params.chapterId) ? params.chapterId : undefined;
+  const [chapterId, setChapterId] = useState(editing?.chapterId ?? presetChapter ?? ongoing?.id ?? '');
   const [photos, setPhotos] = useState<FormPhoto[]>(() => (editing?.photos ?? []).map((path) => ({ key: path, path })));
   const [picking, setPicking] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -75,6 +79,7 @@ export default function MemoryFormScreen() {
         location: location.trim(),
         story: story.trim(),
         song: song.trim() || undefined,
+        songUrl: songUrl.trim() || undefined,
         tone: editing?.tone ?? TONES[Math.floor(Math.random() * TONES.length)],
         photos: paths,
       };
@@ -84,6 +89,7 @@ export default function MemoryFormScreen() {
         router.back();
       } else {
         const created = await addMemory(input);
+        if (params.bucketId) await setBucketDone(params.bucketId, true, created.id);
         router.replace({ pathname: '/memory/[id]', params: { id: created.id } });
       }
     } catch (e) {
@@ -202,6 +208,29 @@ export default function MemoryFormScreen() {
           </View>
 
           <Field label="Our song (optional)" icon="musical-notes-outline" value={song} onChangeText={setSong} placeholder="Song – Artist" />
+          <View style={{ gap: 8 }}>
+            <Field
+              label="Song link — YouTube or Spotify (optional)"
+              icon="logo-youtube"
+              value={songUrl}
+              onChangeText={setSongUrl}
+              placeholder="https://youtu.be/…"
+              autoCapitalize="none"
+              keyboardType="url"
+            />
+            {songUrl.trim() && !parseSongUrl(songUrl) ? (
+              <AppText variant="label" color={colors.accent}>
+                This doesn&apos;t look like a YouTube or Spotify link — it will open as a normal link.
+              </AppText>
+            ) : null}
+            {song.trim() && !songUrl.trim() ? (
+              <Pressable onPress={() => Linking.openURL(youtubeSearchUrl(song))} hitSlop={6}>
+                <AppText variant="caption" color={colors.accent}>
+                  🔎 Find “{song.trim()}” on YouTube, then copy the link here
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
 
           {progress ? (
             <AppText variant="caption" color={colors.accent} style={{ textAlign: 'center' }}>

@@ -4,8 +4,9 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AuthorAvatar } from '@/components/author';
-import { AppText, Button, Card, CoupleAvatars, IconButton, MemoryPhoto, SectionHeader } from '@/components/ui';
+import { AuthorAvatar, CouplePhotos } from '@/components/author';
+import { AppText, Button, Card, IconButton, MemoryPhoto, SectionHeader } from '@/components/ui';
+import { OnThisDay } from '@/components/on-this-day';
 import { couple } from '@/config';
 import { colors, shadow, spacing } from '@/constants/theme';
 import { byDateDesc, useMemories } from '@/data/store';
@@ -46,7 +47,7 @@ export default function HomeScreen() {
         <LinearGradient colors={['#EBA6AE', colors.accent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <Ionicons name="heart" size={150} color="rgba(255,255,255,0.14)" style={styles.heroDeco} />
           <View style={styles.row}>
-            <CoupleAvatars size={32} />
+            <CouplePhotos size={32} />
             <AppText variant="bodyBold" color={colors.onAccent}>
               Together for
             </AppText>
@@ -77,6 +78,8 @@ export default function HomeScreen() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Card>
+
+        <OnThisDay />
 
         <SectionHeader title="Recent memories" action="See all" onAction={() => router.navigate('/journey')} />
 

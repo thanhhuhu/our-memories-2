@@ -11,7 +11,7 @@ import { AppText, type IconName } from './ui';
 const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName }> = {
   home: { label: 'Home', icon: 'home-outline', iconActive: 'home' },
   journey: { label: 'Journey', icon: 'time-outline', iconActive: 'time' },
-  map: { label: 'Map', icon: 'location-outline', iconActive: 'location' },
+  bucket: { label: 'Wishes', icon: 'checkbox-outline', iconActive: 'checkbox' },
   us: { label: 'Us', icon: 'heart-outline', iconActive: 'heart' },
 };
 

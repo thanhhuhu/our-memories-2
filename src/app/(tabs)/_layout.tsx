@@ -10,7 +10,7 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
       <Tabs.Screen name="home" />
       <Tabs.Screen name="journey" />
-      <Tabs.Screen name="map" />
+      <Tabs.Screen name="bucket" />
       <Tabs.Screen name="us" />
     </Tabs>
   );
