@@ -2,21 +2,40 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui';
 import { ZoomablePhoto } from '@/components/zoomable-photo';
 import { colors } from '@/constants/theme';
 import { useMemories } from '@/data/store';
+import { downloadPhoto } from '@/lib/download';
+import { notify } from '@/utils/confirm';
+import { errorMessage } from '@/utils/errors';
 
 /** Full-screen photo viewer: swipe between photos, pinch / double-tap to zoom. */
 export default function PhotoViewerScreen() {
-  const { id, index } = useLocalSearchParams<{ id: string; index?: string }>();
-  const { memories } = useMemories();
+  const { id, index, kind } = useLocalSearchParams<{ id: string; index?: string; kind?: 'memory' | 'entry' }>();
+  const { memories, entries, people } = useMemories();
   const insets = useSafeAreaInsets();
-  const memory = memories.find((m) => m.id === id);
-  const photos = memory?.photos ?? [];
+  const memory = kind === 'entry' ? undefined : memories.find((m) => m.id === id);
+  const entry = kind === 'entry' ? entries.find((e) => e.id === id) : undefined;
+  const photos = memory?.photos ?? entry?.photos ?? [];
+  const baseName = memory?.title ?? (entry ? `diary-${entry.date}-${people[entry.userId]?.name ?? ''}` : 'photo');
+  const [saving, setSaving] = useState(false);
+
+  const download = async () => {
+    const path = photos[page];
+    if (!path || saving) return;
+    setSaving(true);
+    try {
+      await downloadPhoto(path, photos.length > 1 ? `${baseName}-${page + 1}` : baseName);
+    } catch (e) {
+      notify('Could not download', errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -85,7 +104,17 @@ export default function PhotoViewerScreen() {
             </AppText>
           </View>
         )}
-        <View style={{ width: 40 }} />
+        {photos.length > 0 ? (
+          <Pressable onPress={download} hitSlop={10} style={styles.btn} accessibilityLabel="Download photo" disabled={saving}>
+            {saving ? (
+              <ActivityIndicator size="small" color={colors.onAccent} />
+            ) : (
+              <Ionicons name="download-outline" size={22} color={colors.onAccent} />
+            )}
+          </Pressable>
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
       </View>
 
       {/* Desktop browsers have no swipe: show arrows. */}

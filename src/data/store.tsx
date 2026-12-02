@@ -14,8 +14,23 @@ export type { Chapter, Memory };
 export type Mode = 'cloud' | 'local';
 export type Status = 'loading' | 'signedOut' | 'ready';
 export type Person = { id: string; name: string; initial: string; tone: Tone; avatar?: string };
-export type Comment = { id: string; memoryId: string; userId: string; body: string; createdAt: string };
-export type Heart = { memoryId: string; userId: string };
+
+/** Things that can have notes. Hearts work on memories and diary entries. */
+export type Target = 'memory' | 'entry' | 'wish';
+export type HeartTarget = Exclude<Target, 'wish'>;
+export type Comment = { id: string; kind: Target; targetId: string; userId: string; body: string; createdAt: string };
+export type Heart = { kind: HeartTarget; targetId: string; userId: string };
+
+export type Entry = {
+  id: string;
+  userId: string;
+  date: string; // YYYY-MM-DD
+  body: string;
+  photos: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type BucketItem = {
   id: string;
   title: string;
@@ -24,7 +39,16 @@ export type BucketItem = {
   memoryId?: string;
   createdBy?: string;
   createdAt: string;
+  place?: string;
+  targetDate?: string;
+  /** Money goal in VND. */
+  budget?: number;
+  link?: string;
+  note?: string;
 };
+export type WishTodo = { id: string; itemId: string; title: string; price?: number; done: boolean; createdBy?: string };
+export type Saving = { id: string; itemId: string; userId: string; amount: number; note?: string; createdAt: string };
+export type BucketDetails = Partial<Pick<BucketItem, 'title' | 'place' | 'targetDate' | 'budget' | 'link' | 'note'>>;
 
 type ChapterInput = Omit<Chapter, 'id'>;
 type MemoryInput = Omit<Memory, 'id' | 'createdBy'>;
@@ -37,9 +61,12 @@ type Store = {
   me: string;
   chapters: Chapter[];
   memories: Memory[];
+  entries: Entry[];
   comments: Comment[];
   hearts: Heart[];
   bucket: BucketItem[];
+  todos: WishTodo[];
+  savings: Saving[];
   /** The two of you, keyed by user id, in the order you joined. */
   people: Record<string, Person>;
   error: string | null;
@@ -52,12 +79,21 @@ type Store = {
   /** `removedPhotos` are deleted from storage after the update succeeds. */
   updateMemory: (id: string, m: MemoryInput, removedPhotos?: string[]) => Promise<void>;
   deleteMemory: (id: string) => Promise<void>;
-  addComment: (memoryId: string, body: string) => Promise<void>;
+  /** Creates or updates *my* entry for that date. */
+  saveEntry: (e: { id?: string; date: string; body: string; photos: string[] }, removedPhotos?: string[]) => Promise<Entry>;
+  deleteEntry: (id: string) => Promise<void>;
+  addComment: (kind: Target, targetId: string, body: string) => Promise<void>;
   deleteComment: (id: string) => Promise<void>;
-  toggleHeart: (memoryId: string) => Promise<void>;
+  toggleHeart: (kind: HeartTarget, targetId: string) => Promise<void>;
   addBucketItem: (title: string) => Promise<void>;
+  updateBucketItem: (id: string, patch: BucketDetails) => Promise<void>;
   setBucketDone: (id: string, done: boolean, memoryId?: string) => Promise<void>;
   deleteBucketItem: (id: string) => Promise<void>;
+  addTodo: (itemId: string, title: string, price?: number) => Promise<void>;
+  toggleTodo: (id: string) => Promise<void>;
+  deleteTodo: (id: string) => Promise<void>;
+  addSaving: (itemId: string, amount: number, note?: string) => Promise<void>;
+  deleteSaving: (id: string) => Promise<void>;
   setMyName: (name: string) => Promise<void>;
   setMyAvatar: (uri: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -69,8 +105,20 @@ const Ctx = createContext<Store | null>(null);
 const LOCAL_KEY = 'our-memories/v1';
 const LOCAL_ME = 'local';
 const PERSON_TONES: Tone[] = ['sky', 'rose'];
+const localId = (p: string) => `${p}${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+
+const COMMENT_TABLES: Record<Target, { table: string; fk: string }> = {
+  memory: { table: 'comments', fk: 'memory_id' },
+  entry: { table: 'entry_comments', fk: 'entry_id' },
+  wish: { table: 'bucket_comments', fk: 'item_id' },
+};
+const HEART_TABLES: Record<HeartTarget, { table: string; fk: string }> = {
+  memory: { table: 'reactions', fk: 'memory_id' },
+  entry: { table: 'entry_reactions', fk: 'entry_id' },
+};
 
 // ---------- DB row mapping ----------
+type Row = Record<string, unknown>;
 type ChapterRow = { id: string; title: string; start_date: string; end_date: string | null; tone: string; description: string };
 type MemoryRow = {
   id: string;
@@ -86,17 +134,9 @@ type MemoryRow = {
   created_by: string | null;
 };
 type MemberRow = { user_id: string; name?: string | null; avatar_path?: string | null };
-type CommentRow = { id: string; memory_id: string; user_id: string; body: string; created_at: string };
-type HeartRow = { memory_id: string; user_id: string };
-type BucketRow = {
-  id: string;
-  title: string;
-  done: boolean;
-  done_at: string | null;
-  memory_id: string | null;
-  created_by: string | null;
-  created_at: string;
-};
+
+const s = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+const n = (v: unknown) => (v === null || v === undefined || v === '' ? undefined : Number(v));
 
 const toChapter = (r: ChapterRow): Chapter => ({
   id: r.id,
@@ -137,21 +177,62 @@ const memoryRow = (m: MemoryInput, withSongUrl: boolean) => ({
   ...(withSongUrl ? { song_url: m.songUrl ?? null } : null),
   photos: m.photos,
 });
-const toComment = (r: CommentRow): Comment => ({
-  id: r.id,
-  memoryId: r.memory_id,
-  userId: r.user_id,
-  body: r.body,
-  createdAt: r.created_at,
+const toEntry = (r: Row): Entry => ({
+  id: r.id as string,
+  userId: r.user_id as string,
+  date: r.date as string,
+  body: (r.body as string) ?? '',
+  photos: (r.photos as string[] | null) ?? [],
+  createdAt: r.created_at as string,
+  updatedAt: (r.updated_at as string) ?? (r.created_at as string),
 });
-const toBucket = (r: BucketRow): BucketItem => ({
-  id: r.id,
-  title: r.title,
-  done: r.done,
-  doneAt: r.done_at ?? undefined,
-  memoryId: r.memory_id ?? undefined,
-  createdBy: r.created_by ?? undefined,
-  createdAt: r.created_at,
+const toBucket = (r: Row): BucketItem => ({
+  id: r.id as string,
+  title: r.title as string,
+  done: !!r.done,
+  doneAt: s(r.done_at),
+  memoryId: s(r.memory_id),
+  createdBy: s(r.created_by),
+  createdAt: r.created_at as string,
+  place: s(r.place),
+  targetDate: s(r.target_date),
+  budget: n(r.budget),
+  link: s(r.link),
+  note: s(r.note),
+});
+const bucketPatchRow = (p: BucketDetails) => {
+  const out: Row = {};
+  if ('title' in p) out.title = p.title;
+  if ('place' in p) out.place = p.place || null;
+  if ('targetDate' in p) out.target_date = p.targetDate || null;
+  if ('budget' in p) out.budget = p.budget ?? null;
+  if ('link' in p) out.link = p.link || null;
+  if ('note' in p) out.note = p.note || null;
+  return out;
+};
+const toTodo = (r: Row): WishTodo => ({
+  id: r.id as string,
+  itemId: r.item_id as string,
+  title: r.title as string,
+  price: n(r.price),
+  done: !!r.done,
+  createdBy: s(r.created_by),
+});
+const toSaving = (r: Row): Saving => ({
+  id: r.id as string,
+  itemId: r.item_id as string,
+  userId: r.user_id as string,
+  amount: Number(r.amount),
+  note: s(r.note),
+  createdAt: r.created_at as string,
+});
+const toComment = (kind: Target, r: Row): Comment => ({
+  id: r.id as string,
+  kind,
+  targetId: r[COMMENT_TABLES[kind].fk] as string,
+  userId: r.user_id as string,
+  body: r.body as string,
+  createdAt: r.created_at as string,
 });
 
 function toPeople(rows: MemberRow[], me?: { id: string; email?: string }): Record<string, Person> {
@@ -174,6 +255,18 @@ const LOCAL_PEOPLE: Record<string, Person> = {
   [LOCAL_ME]: { id: LOCAL_ME, name: 'You', initial: couple.initials[0], tone: 'sky' },
 };
 
+type LocalState = Partial<{
+  chapters: Chapter[];
+  memories: Memory[];
+  entries: Entry[];
+  comments: Comment[];
+  hearts: Heart[];
+  bucket: BucketItem[];
+  todos: WishTodo[];
+  savings: Saving[];
+  people: Record<string, Person>;
+}>;
+
 /**
  * One store, two backends:
  * - cloud: Supabase (shared between both of you, live sync) — when env vars are set
@@ -185,9 +278,12 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [hearts, setHearts] = useState<Heart[]>([]);
   const [bucket, setBucket] = useState<BucketItem[]>([]);
+  const [todos, setTodos] = useState<WishTodo[]>([]);
+  const [savings, setSavings] = useState<Saving[]>([]);
   const [people, setPeople] = useState<Record<string, Person>>(supabase ? {} : LOCAL_PEOPLE);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
@@ -216,8 +312,8 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
 
     // Everything below needs the migrations; degrade gracefully if they haven't been run.
     const miss = new Set<string>();
-    if (memRows.length && !('song_url' in memRows[0])) miss.add('003_together.sql');
     hasSongUrl.current = !(memRows.length && !('song_url' in memRows[0]));
+    if (!hasSongUrl.current) miss.add('003_together.sql');
 
     let members = await db.from('members').select('user_id, name, avatar_path').order('created_at');
     if (members.error) {
@@ -233,15 +329,36 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       setPeople(toPeople(members.data as MemberRow[], user ? { id: user.id, email: user.email } : undefined));
     }
 
-    const [cm, hr, bk] = await Promise.all([
-      db.from('comments').select('*').order('created_at'),
+    const q = (table: string, order = 'created_at', ascending = true) =>
+      db.from(table).select('*').order(order, { ascending });
+    const [cm, rx, bk, en, ec, er, td, sv, bc] = await Promise.all([
+      q('comments'),
       db.from('reactions').select('memory_id, user_id'),
-      db.from('bucket_items').select('*').order('created_at', { ascending: false }),
+      q('bucket_items', 'created_at', false),
+      q('journal_entries', 'date', false),
+      q('entry_comments'),
+      db.from('entry_reactions').select('entry_id, user_id'),
+      q('bucket_todos'),
+      q('bucket_savings'),
+      q('bucket_comments'),
     ]);
-    if (cm.error || hr.error || bk.error) miss.add('003_together.sql');
-    setComments(cm.error ? [] : (cm.data as CommentRow[]).map(toComment));
-    setHearts(hr.error ? [] : (hr.data as HeartRow[]).map((r) => ({ memoryId: r.memory_id, userId: r.user_id })));
-    setBucket(bk.error ? [] : (bk.data as BucketRow[]).map(toBucket));
+    if (cm.error || rx.error || bk.error) miss.add('003_together.sql');
+    if (en.error || ec.error || er.error || td.error || sv.error || bc.error) miss.add('004_diary_wish_details.sql');
+
+    const rows = (r: { data: unknown; error: unknown }) => (r.error ? [] : ((r.data ?? []) as Row[]));
+    setComments([
+      ...rows(cm).map((r) => toComment('memory', r)),
+      ...rows(ec).map((r) => toComment('entry', r)),
+      ...rows(bc).map((r) => toComment('wish', r)),
+    ]);
+    setHearts([
+      ...rows(rx).map((r) => ({ kind: 'memory' as const, targetId: r.memory_id as string, userId: r.user_id as string })),
+      ...rows(er).map((r) => ({ kind: 'entry' as const, targetId: r.entry_id as string, userId: r.user_id as string })),
+    ]);
+    setBucket(rows(bk).map(toBucket));
+    setEntries(rows(en).map(toEntry));
+    setTodos(rows(td).map(toTodo));
+    setSavings(rows(sv).map(toSaving));
     setMissing([...miss]);
   }, []);
 
@@ -252,9 +369,9 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setStatus(data.session ? 'ready' : 'signedOut');
     });
-    const { data: sub } = client.auth.onAuthStateChange((_event, s) => {
-      setSession(s);
-      setStatus(s ? 'ready' : 'signedOut');
+    const { data: sub } = client.auth.onAuthStateChange((_event, sess) => {
+      setSession(sess);
+      setStatus(sess ? 'ready' : 'signedOut');
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -270,7 +387,20 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(() => refresh(), 300);
     };
     const channel = client.channel('db-changes');
-    for (const table of ['memories', 'chapters', 'comments', 'reactions', 'bucket_items', 'members']) {
+    for (const table of [
+      'memories',
+      'chapters',
+      'comments',
+      'reactions',
+      'bucket_items',
+      'members',
+      'journal_entries',
+      'entry_comments',
+      'entry_reactions',
+      'bucket_todos',
+      'bucket_savings',
+      'bucket_comments',
+    ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, schedule);
     }
     channel.subscribe();
@@ -287,25 +417,25 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     if (supabase) return;
     AsyncStorage.getItem(LOCAL_KEY)
       .then((raw) => {
-        if (raw) {
-          const saved = JSON.parse(raw) as Partial<{
-            chapters: Chapter[];
-            memories: Memory[];
-            comments: Comment[];
-            hearts: Heart[];
-            bucket: BucketItem[];
-            people: Record<string, Person>;
-          }>;
-          setChapters(saved.chapters ?? seedChapters);
-          setMemories(saved.memories ?? seedMemories);
-          setComments(saved.comments ?? []);
-          setHearts(saved.hearts ?? []);
-          setBucket(saved.bucket ?? []);
-          if (saved.people) setPeople(saved.people);
-        } else {
-          setChapters(seedChapters);
-          setMemories(seedMemories);
-        }
+        const saved: LocalState = raw ? JSON.parse(raw) : {};
+        setChapters(saved.chapters ?? seedChapters);
+        setMemories(saved.memories ?? seedMemories);
+        setEntries(saved.entries ?? []);
+        // Older demo data stored comments/hearts with `memoryId`.
+        setComments(
+          (saved.comments ?? []).map((c) =>
+            c.kind ? c : { ...c, kind: 'memory' as const, targetId: (c as unknown as { memoryId: string }).memoryId },
+          ),
+        );
+        setHearts(
+          (saved.hearts ?? []).map((h) =>
+            h.kind ? h : { kind: 'memory' as const, targetId: (h as unknown as { memoryId: string }).memoryId, userId: h.userId },
+          ),
+        );
+        setBucket(saved.bucket ?? []);
+        setTodos(saved.todos ?? []);
+        setSavings(saved.savings ?? []);
+        if (saved.people) setPeople(saved.people);
       })
       .catch(() => {
         setChapters(seedChapters);
@@ -321,21 +451,32 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     if (supabase || !localLoaded.current) return;
     // Local photo URIs don't survive a reload on web, so they aren't persisted.
     const keep = (p?: string) => !!p && !/^(blob:|data:)/.test(p);
-    const slim = memories.map((m) => ({ ...m, photos: m.photos.filter(keep) }));
-    const slimPeople = Object.fromEntries(
-      Object.entries(people).map(([k, p]) => [k, { ...p, avatar: keep(p.avatar) ? p.avatar : undefined }]),
-    );
-    AsyncStorage.setItem(
-      LOCAL_KEY,
-      JSON.stringify({ chapters, memories: slim, comments, hearts, bucket, people: slimPeople }),
-    ).catch(() => {});
-  }, [chapters, memories, comments, hearts, bucket, people]);
+    const state: LocalState = {
+      chapters,
+      memories: memories.map((m) => ({ ...m, photos: m.photos.filter(keep) })),
+      entries: entries.map((e) => ({ ...e, photos: e.photos.filter(keep) })),
+      comments,
+      hearts,
+      bucket,
+      todos,
+      savings,
+      people: Object.fromEntries(
+        Object.entries(people).map(([k, p]) => [k, { ...p, avatar: keep(p.avatar) ? p.avatar : undefined }]),
+      ),
+    };
+    AsyncStorage.setItem(LOCAL_KEY, JSON.stringify(state)).catch(() => {});
+  }, [chapters, memories, entries, comments, hearts, bucket, todos, savings, people]);
+
+  const dropTargets = (kind: Target, ids: Set<string>) => {
+    setComments((prev) => prev.filter((c) => !(c.kind === kind && ids.has(c.targetId))));
+    setHearts((prev) => prev.filter((h) => !(h.kind === kind && ids.has(h.targetId))));
+  };
 
   // ---------- chapters ----------
   const sortChapters = (list: Chapter[]) => [...list].sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   const addChapter = async (c: ChapterInput) => {
-    let created: Chapter = { ...c, id: `c${Date.now()}` };
+    let created: Chapter = { ...c, id: localId('c') };
     if (supabase) {
       const { data, error: e } = await supabase.from('chapters').insert(chapterRow(c)).select().single();
       if (e) throw e;
@@ -359,20 +500,19 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     const gone = new Set(memories.filter((m) => m.chapterId === id).map((m) => m.id));
     const photos = memories.filter((m) => gone.has(m.id)).flatMap((m) => m.photos);
     if (supabase) {
-      // Memories, comments and hearts are removed by "on delete cascade".
+      // Memories, notes and hearts are removed by "on delete cascade".
       const { error: e } = await supabase.from('chapters').delete().eq('id', id);
       if (e) throw e;
       await deletePhotos(photos);
     }
     setChapters((prev) => prev.filter((c) => c.id !== id));
     setMemories((prev) => prev.filter((m) => m.chapterId !== id));
-    setComments((prev) => prev.filter((c) => !gone.has(c.memoryId)));
-    setHearts((prev) => prev.filter((h) => !gone.has(h.memoryId)));
+    dropTargets('memory', gone);
   };
 
   // ---------- memories ----------
   const addMemory = async (m: MemoryInput) => {
-    let created: Memory = { ...m, id: `m${Date.now()}`, createdBy: supabase ? undefined : LOCAL_ME };
+    let created: Memory = { ...m, id: localId('m'), createdBy: supabase ? undefined : LOCAL_ME };
     if (supabase) {
       const { data, error: e } = await supabase
         .from('memories')
@@ -411,45 +551,86 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       if (target) await deletePhotos(target.photos);
     }
     setMemories((prev) => prev.filter((m) => m.id !== id));
-    setComments((prev) => prev.filter((c) => c.memoryId !== id));
-    setHearts((prev) => prev.filter((h) => h.memoryId !== id));
+    dropTargets('memory', new Set([id]));
   };
 
-  // ---------- comments & hearts ----------
-  const addComment = async (memoryId: string, body: string) => {
+  // ---------- diary ----------
+  const saveEntry = async (e: { id?: string; date: string; body: string; photos: string[] }, removedPhotos: string[] = []) => {
+    const now = new Date().toISOString();
+    const existing = e.id ? entries.find((x) => x.id === e.id) : entries.find((x) => x.userId === me && x.date === e.date);
+    let saved: Entry = {
+      id: existing?.id ?? localId('e'),
+      userId: me,
+      date: e.date,
+      body: e.body,
+      photos: e.photos,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    if (supabase) {
+      const row = { date: e.date, body: e.body, photos: e.photos, updated_at: now };
+      const res = existing
+        ? await supabase.from('journal_entries').update(row).eq('id', existing.id).select().single()
+        : await supabase.from('journal_entries').insert(row).select().single();
+      if (res.error) {
+        if (res.error.code === '23505') throw new Error('You already wrote a diary entry for that day — open it to edit.');
+        throw res.error;
+      }
+      saved = toEntry(res.data as Row);
+      await deletePhotos(removedPhotos);
+    }
+    setEntries((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)].sort((a, b) => b.date.localeCompare(a.date)));
+    return saved;
+  };
+
+  const deleteEntry = async (id: string) => {
+    const target = entries.find((x) => x.id === id);
+    if (supabase) {
+      const { error: e } = await supabase.from('journal_entries').delete().eq('id', id);
+      if (e) throw e;
+      if (target) await deletePhotos(target.photos);
+    }
+    setEntries((prev) => prev.filter((x) => x.id !== id));
+    dropTargets('entry', new Set([id]));
+  };
+
+  // ---------- notes & hearts ----------
+  const addComment = async (kind: Target, targetId: string, body: string) => {
     const text = body.trim();
     if (!text) return;
-    let created: Comment = { id: `cm${Date.now()}`, memoryId, userId: me, body: text, createdAt: new Date().toISOString() };
+    let created: Comment = { id: localId('cm'), kind, targetId, userId: me, body: text, createdAt: new Date().toISOString() };
     if (supabase) {
-      const { data, error: e } = await supabase.from('comments').insert({ memory_id: memoryId, body: text }).select().single();
+      const { table, fk } = COMMENT_TABLES[kind];
+      const { data, error: e } = await supabase.from(table).insert({ [fk]: targetId, body: text } as never).select().single();
       if (e) throw e;
-      created = toComment(data as CommentRow);
+      created = toComment(kind, data as Row);
     }
     setComments((prev) => [...prev.filter((c) => c.id !== created.id), created]);
   };
 
   const deleteComment = async (id: string) => {
-    if (supabase) {
-      const { error: e } = await supabase.from('comments').delete().eq('id', id);
+    const target = comments.find((c) => c.id === id);
+    if (supabase && target) {
+      const { error: e } = await supabase.from(COMMENT_TABLES[target.kind].table).delete().eq('id', id);
       if (e) throw e;
     }
     setComments((prev) => prev.filter((c) => c.id !== id));
   };
 
-  const toggleHeart = async (memoryId: string) => {
-    const mine = hearts.some((h) => h.memoryId === memoryId && h.userId === me);
+  const toggleHeart = async (kind: HeartTarget, targetId: string) => {
+    const isMine = (h: Heart) => h.kind === kind && h.targetId === targetId && h.userId === me;
+    const mine = hearts.some(isMine);
     // Optimistic: flip first, roll back on error.
-    setHearts((prev) =>
-      mine ? prev.filter((h) => !(h.memoryId === memoryId && h.userId === me)) : [...prev, { memoryId, userId: me }],
-    );
+    const flip = (on: boolean) =>
+      setHearts((prev) => (on ? [...prev.filter((h) => !isMine(h)), { kind, targetId, userId: me }] : prev.filter((h) => !isMine(h))));
+    flip(!mine);
     if (!supabase) return;
+    const { table, fk } = HEART_TABLES[kind];
     const { error: e } = mine
-      ? await supabase.from('reactions').delete().eq('memory_id', memoryId).eq('user_id', me)
-      : await supabase.from('reactions').insert({ memory_id: memoryId });
+      ? await supabase.from(table).delete().eq(fk, targetId).eq('user_id', me)
+      : await supabase.from(table).insert({ [fk]: targetId } as never);
     if (e) {
-      setHearts((prev) =>
-        mine ? [...prev, { memoryId, userId: me }] : prev.filter((h) => !(h.memoryId === memoryId && h.userId === me)),
-      );
+      flip(mine);
       throw e;
     }
   };
@@ -458,13 +639,21 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
   const addBucketItem = async (title: string) => {
     const text = title.trim();
     if (!text) return;
-    let created: BucketItem = { id: `b${Date.now()}`, title: text, done: false, createdBy: me, createdAt: new Date().toISOString() };
+    let created: BucketItem = { id: localId('b'), title: text, done: false, createdBy: me, createdAt: new Date().toISOString() };
     if (supabase) {
       const { data, error: e } = await supabase.from('bucket_items').insert({ title: text }).select().single();
       if (e) throw e;
-      created = toBucket(data as BucketRow);
+      created = toBucket(data as Row);
     }
     setBucket((prev) => [created, ...prev.filter((b) => b.id !== created.id)]);
+  };
+
+  const updateBucketItem = async (id: string, patch: BucketDetails) => {
+    if (supabase) {
+      const { error: e } = await supabase.from('bucket_items').update(bucketPatchRow(patch)).eq('id', id);
+      if (e) throw e;
+    }
+    setBucket((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   };
 
   const setBucketDone = async (id: string, done: boolean, memoryId?: string) => {
@@ -492,12 +681,77 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       if (e) throw e;
     }
     setBucket((prev) => prev.filter((b) => b.id !== id));
+    setTodos((prev) => prev.filter((t) => t.itemId !== id));
+    setSavings((prev) => prev.filter((x) => x.itemId !== id));
+    dropTargets('wish', new Set([id]));
+  };
+
+  const addTodo = async (itemId: string, title: string, price?: number) => {
+    const text = title.trim();
+    if (!text) return;
+    let created: WishTodo = { id: localId('t'), itemId, title: text, price, done: false, createdBy: me };
+    if (supabase) {
+      const { data, error: e } = await supabase
+        .from('bucket_todos')
+        .insert({ item_id: itemId, title: text, price: price ?? null })
+        .select()
+        .single();
+      if (e) throw e;
+      created = toTodo(data as Row);
+    }
+    setTodos((prev) => [...prev.filter((t) => t.id !== created.id), created]);
+  };
+
+  const toggleTodo = async (id: string) => {
+    const t = todos.find((x) => x.id === id);
+    if (!t) return;
+    setTodos((prev) => prev.map((x) => (x.id === id ? { ...x, done: !x.done } : x)));
+    if (!supabase) return;
+    const { error: e } = await supabase.from('bucket_todos').update({ done: !t.done }).eq('id', id);
+    if (e) {
+      setTodos((prev) => prev.map((x) => (x.id === id ? { ...x, done: t.done } : x)));
+      throw e;
+    }
+  };
+
+  const deleteTodo = async (id: string) => {
+    if (supabase) {
+      const { error: e } = await supabase.from('bucket_todos').delete().eq('id', id);
+      if (e) throw e;
+    }
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const addSaving = async (itemId: string, amount: number, note?: string) => {
+    if (!amount) return;
+    let created: Saving = { id: localId('s'), itemId, userId: me, amount, note: note?.trim() || undefined, createdAt: new Date().toISOString() };
+    if (supabase) {
+      const { data, error: e } = await supabase
+        .from('bucket_savings')
+        .insert({ item_id: itemId, amount, note: note?.trim() || null })
+        .select()
+        .single();
+      if (e) throw e;
+      created = toSaving(data as Row);
+    }
+    setSavings((prev) => [...prev.filter((x) => x.id !== created.id), created]);
+  };
+
+  const deleteSaving = async (id: string) => {
+    if (supabase) {
+      const { error: e } = await supabase.from('bucket_savings').delete().eq('id', id);
+      if (e) throw e;
+    }
+    setSavings((prev) => prev.filter((x) => x.id !== id));
   };
 
   // ---------- people & auth ----------
   const setMyName = async (name: string) => {
     if (!supabase) {
-      setPeople((prev) => ({ ...prev, [LOCAL_ME]: { ...prev[LOCAL_ME], name: name.trim() || 'You', initial: (name.trim() || 'Y').charAt(0).toUpperCase() } }));
+      setPeople((prev) => ({
+        ...prev,
+        [LOCAL_ME]: { ...prev[LOCAL_ME], name: name.trim() || 'You', initial: (name.trim() || 'Y').charAt(0).toUpperCase() },
+      }));
       return;
     }
     if (!session) return;
@@ -534,9 +788,12 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setChapters([]);
     setMemories([]);
+    setEntries([]);
     setComments([]);
     setHearts([]);
     setBucket([]);
+    setTodos([]);
+    setSavings([]);
     setPeople({});
   };
 
@@ -549,9 +806,12 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
         me,
         chapters,
         memories,
+        entries,
         comments,
         hearts,
         bucket,
+        todos,
+        savings,
         people,
         error,
         missing,
@@ -561,12 +821,20 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
         addMemory,
         updateMemory,
         deleteMemory,
+        saveEntry,
+        deleteEntry,
         addComment,
         deleteComment,
         toggleHeart,
         addBucketItem,
+        updateBucketItem,
         setBucketDone,
         deleteBucketItem,
+        addTodo,
+        toggleTodo,
+        deleteTodo,
+        addSaving,
+        deleteSaving,
         setMyName,
         setMyAvatar,
         signIn,

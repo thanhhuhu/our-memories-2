@@ -25,7 +25,7 @@ Xem như trên điện thoại: nhấn **F12 → Ctrl + Shift + M** trong Chrome
 
 1. Vào https://supabase.com → **Start your project** → tạo project mới (Region: **Singapore** cho nhanh).
 2. **SQL Editor → New query** → dán toàn bộ file `supabase/schema.sql` → **Run**.
-   Sau đó chạy lần lượt từng file trong `supabase/migrations/` (`002_…`, `003_…`) theo thứ tự số. Chạy lại nhiều lần cũng không sao.
+   Sau đó chạy lần lượt từng file trong `supabase/migrations/` (`002_…`, `003_…`, `004_…`) theo thứ tự số. Chạy lại nhiều lần cũng không sao.
    (Tạo bảng `chapters`, `memories`, kho ảnh `photos` riêng tư và phân quyền chỉ cho hai bạn.)
 3. **Authentication → Users → Add user → Create new user**: tạo **2 tài khoản** (email + mật khẩu)
    cho bạn và người yêu. Bật "Auto Confirm User".
@@ -78,8 +78,11 @@ src/
   app/                  mỗi file là một màn hình (Expo Router)
     (tabs)/home.tsx     Trang chủ: số ngày bên nhau, kỷ niệm gần đây
     (tabs)/journey.tsx  Timeline các giai đoạn (+ tạo giai đoạn mới)
+    (tabs)/diary.tsx    Nhật ký mỗi ngày của hai người
     (tabs)/bucket.tsx   Danh sách việc muốn làm cùng nhau (Wishes)
-    (tabs)/us.tsx       Ảnh đại diện, tên, thống kê, đăng xuất
+    wish/[id].tsx       Chi tiết một điều ước: tiết kiệm, đồ cần mua, ghi chú
+    search.tsx          Tìm kiếm + "ngày này qua các năm"
+    (tabs)/us.tsx       Ảnh đại diện, tên, thống kê, đăng xuất (mở từ avatar ở Trang chủ)
     chapter/[id].tsx    Chi tiết giai đoạn
     memory/[id].tsx     Chi tiết kỷ niệm (vuốt ảnh, xoá)
     new-memory.tsx      Thêm kỷ niệm + chọn ảnh từ thư viện

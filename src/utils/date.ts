@@ -112,3 +112,20 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
   return formatDate(then);
 }
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Tue, Dec 2, 2026" — "Today" / "Yesterday" when close. */
+export function formatDay(iso: string, now: Date = today()): string {
+  const d = parseISO(iso);
+  const diff = daysBetween(d, now);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return `${WEEKDAYS[d.getDay()]}, ${formatDate(d)}`;
+}
+
+/** "14:05" from an ISO timestamp, in local time. */
+export function formatTime(isoTimestamp: string): string {
+  const d = new Date(isoTimestamp);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
