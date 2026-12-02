@@ -64,6 +64,15 @@ drop policy if exists "members manage memories" on public.memories;
 create policy "members manage memories" on public.memories
   for all to authenticated using (public.is_member()) with check (public.is_member());
 
+-- 4b) Table privileges -------------------------------------------------------
+-- Newer Supabase projects no longer grant these automatically.
+-- RLS above still decides WHICH rows; these only allow the queries at all.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.chapters to authenticated;
+grant select, insert, update, delete on public.memories to authenticated;
+grant select on public.members to authenticated;
+grant execute on function public.is_member() to authenticated;
+
 -- 5) Private bucket for photos -----------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('photos', 'photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
