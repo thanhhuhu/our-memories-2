@@ -10,7 +10,9 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
       <Tabs.Screen name="home" />
       <Tabs.Screen name="journey" />
+      <Tabs.Screen name="diary" />
       <Tabs.Screen name="bucket" />
+      {/* Not in the tab bar — opened from your avatar on Home. */}
       <Tabs.Screen name="us" />
     </Tabs>
   );

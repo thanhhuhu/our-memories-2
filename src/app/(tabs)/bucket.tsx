@@ -10,13 +10,14 @@ import { colors, fonts, shadow, spacing } from '@/constants/theme';
 import { useMemories, type BucketItem } from '@/data/store';
 import { confirm, notify } from '@/utils/confirm';
 import { formatDate } from '@/utils/date';
+import { formatVNDShort } from '@/utils/money';
 import { errorMessage } from '@/utils/errors';
 
 const IDEAS = ['Đi Đà Nẵng', 'Học nấu phở', 'Ngắm bình minh cùng nhau', 'Chụp ảnh photobooth', 'Đi xem concert'];
 
 /** Things we want to do together. Tick them off — and turn them into memories. */
 export default function BucketScreen() {
-  const { bucket, addBucketItem, setBucketDone, deleteBucketItem } = useMemories();
+  const { bucket, savings, todos, comments, addBucketItem, setBucketDone, deleteBucketItem } = useMemories();
   const [text, setText] = useState('');
   const [tab, setTab] = useState<'todo' | 'done'>('todo');
   const [adding, setAdding] = useState(false);
@@ -116,9 +117,21 @@ export default function BucketScreen() {
             </Pressable>
 
             <View style={{ flex: 1, gap: 4 }}>
-              <AppText variant="bodyBold" style={item.done && styles.doneText}>
-                {item.title}
-              </AppText>
+              <Pressable
+                onPress={() => router.push({ pathname: '/wish/[id]', params: { id: item.id } })}
+                style={{ gap: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.title}`}>
+                <AppText variant="bodyBold" style={item.done && styles.doneText}>
+                  {item.title}
+                </AppText>
+                <WishSummary
+                  item={item}
+                  saved={savings.filter((x) => x.itemId === item.id).reduce((n, x) => n + x.amount, 0)}
+                  todoCount={todos.filter((t) => t.itemId === item.id && !t.done).length}
+                  noteCount={comments.filter((c) => c.kind === 'wish' && c.targetId === item.id).length}
+                />
+              </Pressable>
               <View style={styles.meta}>
                 <AuthorAvatar userId={item.createdBy} size={18} />
                 {item.done && item.doneAt ? (
@@ -146,9 +159,14 @@ export default function BucketScreen() {
                 ))}
             </View>
 
-            <Pressable onPress={() => remove(item)} hitSlop={8} accessibilityLabel="Remove wish">
-              <Ionicons name="close" size={18} color={colors.textSecondary} />
-            </Pressable>
+            <View style={{ alignItems: 'center', gap: 14 }}>
+              <Pressable onPress={() => remove(item)} hitSlop={8} accessibilityLabel="Remove wish">
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
+              </Pressable>
+              <Pressable onPress={() => router.push({ pathname: '/wish/[id]', params: { id: item.id } })} hitSlop={8} accessibilityLabel="Details">
+                <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+              </Pressable>
+            </View>
           </View>
         ))}
       </ScrollView>
@@ -156,7 +174,40 @@ export default function BucketScreen() {
   );
 }
 
+/** One line under a wish: place · date · savings progress · open items · notes. */
+function WishSummary({ item, saved, todoCount, noteCount }: { item: BucketItem; saved: number; todoCount: number; noteCount: number }) {
+  const bits: string[] = [];
+  if (item.place) bits.push(`📍 ${item.place}`);
+  if (item.targetDate && !item.done) bits.push(`🗓 ${formatDate(item.targetDate)}`);
+  if (item.budget) bits.push(`💰 ${formatVNDShort(saved)}/${formatVNDShort(item.budget)}`);
+  else if (saved) bits.push(`💰 ${formatVNDShort(saved)}`);
+  if (todoCount) bits.push(`🛍 ${todoCount}`);
+  if (noteCount) bits.push(`💬 ${noteCount}`);
+  const pct = item.budget ? Math.min(1, Math.max(0, saved / item.budget)) : 0;
+  if (!bits.length) {
+    return (
+      <AppText variant="label" color={colors.textSecondary}>
+        Tap to add details, budget, things to buy…
+      </AppText>
+    );
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <AppText variant="label" color={colors.textSecondary}>
+        {bits.join('  ·  ')}
+      </AppText>
+      {item.budget ? (
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${pct * 100}%` }]} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.soft, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3, backgroundColor: colors.accent },
   content: { paddingHorizontal: spacing.screen, paddingTop: 8, paddingBottom: spacing.tabBarSpace, gap: 16 },
   addRow: { flexDirection: 'row', gap: 10 },
   input: {

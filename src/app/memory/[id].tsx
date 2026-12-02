@@ -65,7 +65,7 @@ export default function MemoryScreen() {
                 <Pressable
                   key={path ?? i}
                   disabled={!path}
-                  onPress={() => router.push({ pathname: '/viewer/[id]', params: { id: memory.id, index: String(i) } })}
+                  onPress={() => router.push({ pathname: '/viewer/[id]', params: { id: memory.id, index: String(i), kind: 'memory' } })}
                   accessibilityLabel="Open photo full screen">
                   <MemoryPhoto path={path} tone={memory.tone} radius={0} iconSize={36} style={{ width, height: HEIGHT }} />
                 </Pressable>
@@ -106,8 +106,8 @@ export default function MemoryScreen() {
           )}
 
           <View style={styles.divider} />
-          <HeartBar memoryId={memory.id} />
-          <CommentThread memoryId={memory.id} />
+          <HeartBar kind="memory" id={memory.id} />
+          <CommentThread kind="memory" id={memory.id} />
         </View>
       </ScrollView>
 

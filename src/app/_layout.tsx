@@ -69,6 +69,10 @@ function Gate() {
       <Stack.Screen name="memory/[id]" />
       <Stack.Screen name="new-memory" options={{ presentation: MODAL }} />
       <Stack.Screen name="new-chapter" options={{ presentation: MODAL }} />
+      <Stack.Screen name="diary-edit" options={{ presentation: MODAL }} />
+      <Stack.Screen name="diary/[id]" />
+      <Stack.Screen name="wish/[id]" />
+      <Stack.Screen name="search" options={{ animation: 'fade' }} />
       <Stack.Screen name="viewer/[id]" options={{ presentation: Platform.OS === 'web' ? 'card' : 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AuthorAvatar, CouplePhotos } from '@/components/author';
+import { AuthorAvatar, CouplePhotos, PersonAvatar } from '@/components/author';
 import { AppText, Button, Card, IconButton, MemoryPhoto, SectionHeader } from '@/components/ui';
 import { OnThisDay } from '@/components/on-this-day';
 import { couple } from '@/config';
@@ -23,7 +23,7 @@ import {
 } from '@/utils/date';
 
 export default function HomeScreen() {
-  const { memories } = useMemories();
+  const { memories, people, me } = useMemories();
   const now = today();
   const days = daysBetween(parseISO(couple.startDate), now);
   const { years, months, days: d } = breakdown(couple.startDate, now);
@@ -40,7 +40,13 @@ export default function HomeScreen() {
             </AppText>
             <AppText variant="titleLarge">{couple.names}</AppText>
           </View>
-          <IconButton icon="notifications-outline" elevated accessibilityLabel="Notifications" />
+          <Pressable onPress={() => router.navigate('/us')} accessibilityRole="button" accessibilityLabel="Profile & settings" hitSlop={6}>
+            {people[me] ? (
+              <PersonAvatar person={people[me]} size={44} />
+            ) : (
+              <IconButton icon="person-circle-outline" elevated onPress={() => router.navigate('/us')} />
+            )}
+          </Pressable>
         </View>
 
         {/* Days together */}

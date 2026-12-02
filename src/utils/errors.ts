@@ -12,6 +12,9 @@ export function errorMessage(e: unknown): string {
   } else msg = String(e);
 
   const lower = msg.toLowerCase();
+  if (/journal_entries|entry_comments|entry_reactions|bucket_todos|bucket_savings|bucket_comments|'(place|target_date|budget|link|note)' column/.test(lower)) {
+    return `${msg}\n\nRun supabase/migrations/004_diary_wish_details.sql in Supabase → SQL Editor.`;
+  }
   if (/song_url|avatar_path|'?public\.(comments|reactions|bucket_items)'?|relation "public\.(comments|reactions|bucket_items)"/.test(lower)) {
     return `${msg}\n\nRun supabase/migrations/003_together.sql in Supabase → SQL Editor.`;
   }

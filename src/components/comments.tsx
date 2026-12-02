@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { colors, fonts } from '@/constants/theme';
-import { useMemories } from '@/data/store';
+import { useMemories, type HeartTarget, type Target } from '@/data/store';
 import { confirm, notify } from '@/utils/confirm';
 import { timeAgo } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
@@ -12,13 +12,13 @@ import { AuthorAvatar, PersonAvatar } from './author';
 import { AppText } from './ui';
 
 /** Heart button + who hearted it. */
-export function HeartBar({ memoryId }: { memoryId: string }) {
+export function HeartBar({ kind, id }: { kind: HeartTarget; id: string }) {
   const { hearts, comments, people, me, toggleHeart } = useMemories();
-  const mine = hearts.filter((h) => h.memoryId === memoryId);
+  const mine = hearts.filter((h) => h.kind === kind && h.targetId === id);
   const liked = mine.some((h) => h.userId === me);
-  const count = comments.filter((c) => c.memoryId === memoryId).length;
+  const count = comments.filter((c) => c.kind === kind && c.targetId === id).length;
 
-  const toggle = () => toggleHeart(memoryId).catch((e) => notify('Could not save', errorMessage(e)));
+  const toggle = () => toggleHeart(kind, id).catch((e) => notify('Could not save', errorMessage(e)));
 
   return (
     <View style={styles.bar}>
@@ -51,17 +51,29 @@ export function HeartBar({ memoryId }: { memoryId: string }) {
 }
 
 /** Thread of notes from both of you under a memory. */
-export function CommentThread({ memoryId }: { memoryId: string }) {
+export function CommentThread({
+  kind,
+  id,
+  title = 'Our notes',
+  empty = 'How did this day feel? Leave a little note for each other.',
+  placeholder = 'Write a note…',
+}: {
+  kind: Target;
+  id: string;
+  title?: string;
+  empty?: string;
+  placeholder?: string;
+}) {
   const { comments, people, me, addComment, deleteComment } = useMemories();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const thread = comments.filter((c) => c.memoryId === memoryId);
+  const thread = comments.filter((c) => c.kind === kind && c.targetId === id);
 
   const send = async () => {
     if (!text.trim() || sending) return;
     setSending(true);
     try {
-      await addComment(memoryId, text);
+      await addComment(kind, id, text);
       setText('');
     } catch (e) {
       notify('Could not send', errorMessage(e));
@@ -77,11 +89,11 @@ export function CommentThread({ memoryId }: { memoryId: string }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <AppText variant="titleMedium">Our notes</AppText>
+      <AppText variant="titleMedium">{title}</AppText>
 
       {thread.length === 0 && (
         <AppText variant="caption" color={colors.textSecondary}>
-          How did this day feel? Leave a little note for each other.
+          {empty}
         </AppText>
       )}
 
@@ -115,7 +127,7 @@ export function CommentThread({ memoryId }: { memoryId: string }) {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Write a note…"
+          placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
           multiline
           maxLength={2000}

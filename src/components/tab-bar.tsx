@@ -11,17 +11,17 @@ import { AppText, type IconName } from './ui';
 const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName }> = {
   home: { label: 'Home', icon: 'home-outline', iconActive: 'home' },
   journey: { label: 'Journey', icon: 'time-outline', iconActive: 'time' },
+  diary: { label: 'Diary', icon: 'book-outline', iconActive: 'book' },
   bucket: { label: 'Wishes', icon: 'checkbox-outline', iconActive: 'checkbox' },
-  us: { label: 'Us', icon: 'heart-outline', iconActive: 'heart' },
 };
 
 /** Floating pill tab bar with a centre "+" button (matches the Figma "Tab Bar" component). */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
 
-  const items = state.routes.map((route, index) => {
+  const items = state.routes.flatMap((route, index) => {
     const tab = TABS[route.name];
-    if (!tab) return null;
+    if (!tab) return [];
     const focused = state.index === index;
     const color = focused ? colors.accent : colors.textSecondary;
 
@@ -47,6 +47,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom - 6, 12) }]}>
+      <View style={styles.row}>
       <View style={styles.bar}>
         {items.slice(0, 2)}
         <Pressable
@@ -58,23 +59,43 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         </Pressable>
         {items.slice(2)}
       </View>
+      {/* Search sits beside the bar, so it never covers content. */}
+      <Pressable
+        onPress={() => router.push('/search')}
+        accessibilityRole="button"
+        accessibilityLabel="Search"
+        style={({ pressed }) => [styles.search, pressed && { transform: [{ scale: 0.94 }] }]}>
+        <Ionicons name="search" size={24} color={colors.accent} />
+      </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  search: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow,
+  },
   bar: {
+    flex: 1,
     height: 72,
     borderRadius: 36,
     backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     ...shadow,
   },
-  item: { alignItems: 'center', gap: 4, minWidth: 52 },
+  item: { alignItems: 'center', gap: 4, minWidth: 44 },
   add: {
     width: 52,
     height: 52,
