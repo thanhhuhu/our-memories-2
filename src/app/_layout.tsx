@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LoginScreen } from '@/components/login';
 import { colors } from '@/constants/theme';
@@ -29,6 +30,7 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <MemoriesProvider>
       <StatusBar style="dark" />
       {/* On a wide (desktop) browser the app sits in a phone-width column. */}
@@ -38,6 +40,7 @@ export default function RootLayout() {
         </View>
       </View>
     </MemoriesProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -59,6 +62,7 @@ function Gate() {
       <Stack.Screen name="memory/[id]" />
       <Stack.Screen name="new-memory" options={{ presentation: 'modal' }} />
       <Stack.Screen name="new-chapter" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="viewer/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );
 }

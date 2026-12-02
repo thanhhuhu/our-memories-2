@@ -1,16 +1,38 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button, Card, CoupleAvatars } from '@/components/ui';
+import { AppText, Avatar, Button, Card, CoupleAvatars } from '@/components/ui';
 import { couple } from '@/config';
-import { colors, spacing } from '@/constants/theme';
+import { colors, fonts, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
+import { notify } from '@/utils/confirm';
 import { formatDate, memoriesLabel } from '@/utils/date';
+import { errorMessage } from '@/utils/errors';
 
 export default function UsScreen() {
-  const { mode, session, chapters, memories, signOut, error } = useMemories();
+  const { mode, session, chapters, memories, people, signOut, setMyName, error } = useMemories();
   const photos = memories.reduce((n, m) => n + m.photos.length, 0);
+  const me = session ? people[session.user.id] : undefined;
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (me) setName(me.name);
+  }, [me?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveName = async () => {
+    setSaving(true);
+    try {
+      await setMyName(name);
+      notify('Saved', 'Your name now shows on the memories you add.');
+    } catch (e) {
+      notify('Could not save', errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
@@ -45,6 +67,27 @@ export default function UsScreen() {
           </View>
         </Card>
 
+        {mode === 'cloud' && (
+          <Card style={styles.nameCard}>
+            <AppText variant="bodyBold">Your name</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              Shown as &quot;Added by …&quot; on the memories you add.
+            </AppText>
+            <View style={styles.nameRow}>
+              {me ? <Avatar letter={(name.trim() || me.name).charAt(0).toUpperCase()} tone={me.tone} size={40} /> : null}
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Anh / Em…"
+                placeholderTextColor={colors.textSecondary}
+                maxLength={24}
+                style={styles.nameInput}
+              />
+            </View>
+            <Button label={saving ? 'Saving…' : 'Save name'} variant="secondary" onPress={saveName} disabled={saving} />
+          </Card>
+        )}
+
         {error ? (
           <AppText variant="caption" color={colors.accent}>
             {error}
@@ -74,5 +117,18 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.screen, paddingTop: 24, paddingBottom: spacing.tabBarSpace, gap: 16 },
   hero: { alignItems: 'center', gap: 8, marginBottom: 8 },
   stats: { flexDirection: 'row', paddingVertical: 18 },
+  nameCard: { padding: 16, gap: 10 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  nameInput: {
+    flex: 1,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: colors.text,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
 });

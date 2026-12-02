@@ -20,6 +20,8 @@ export type Memory = {
   song?: string;
   /** Storage paths (cloud) or local URIs. Empty = gradient placeholder. */
   photos: string[];
+  /** auth user id of whoever added it (cloud mode only). */
+  createdBy?: string;
 };
 
 /** Sample data shown in local demo mode (no Supabase configured). */

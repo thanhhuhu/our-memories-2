@@ -6,6 +6,7 @@ import { colors, shadow } from '@/constants/theme';
 import type { Chapter, Memory } from '@/data/store';
 import { formatDate, formatRange, memoriesLabel } from '@/utils/date';
 
+import { AuthorAvatar } from './author';
 import { AppText, MemoryPhoto } from './ui';
 
 /** Vertical rail (line – dot – line) with content on the right. */
@@ -55,7 +56,12 @@ export function ChapterCard({
 export function MemoryRow({ memory, onPress }: { memory: Memory; onPress?: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.memoryCard, pressed && { opacity: 0.9 }]}>
-      <MemoryPhoto path={memory.photos[0]} tone={memory.tone} radius={14} iconSize={22} style={{ width: 64, height: 64 }} />
+      <View>
+        <MemoryPhoto path={memory.photos[0]} tone={memory.tone} radius={14} iconSize={22} style={{ width: 64, height: 64 }} />
+        <View style={styles.author}>
+          <AuthorAvatar userId={memory.createdBy} size={22} />
+        </View>
+      </View>
       <View style={{ flex: 1, gap: 4 }}>
         <AppText variant="bodyBold">{memory.title}</AppText>
         <AppText variant="caption" color={colors.textSecondary}>
@@ -83,6 +89,7 @@ const styles = StyleSheet.create({
   chapterCard: { backgroundColor: colors.surface, borderRadius: 24, overflow: 'hidden', ...shadow },
   chapterInfo: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 18, gap: 6 },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  author: { position: 'absolute', right: -6, bottom: -6 },
   memoryCard: {
     flexDirection: 'row',
     alignItems: 'center',

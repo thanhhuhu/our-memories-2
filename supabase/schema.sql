@@ -4,6 +4,7 @@
 -- 1) Who is allowed in: only the two of you ---------------------------------
 create table if not exists public.members (
   user_id uuid primary key references auth.users (id) on delete cascade,
+  name text, -- display name shown on memories ("Anh", "Em"…)
   created_at timestamptz not null default now()
 );
 alter table public.members enable row level security;
@@ -21,6 +22,10 @@ $$;
 drop policy if exists "members can see members" on public.members;
 create policy "members can see members" on public.members
   for select to authenticated using (public.is_member());
+
+drop policy if exists "members update own name" on public.members;
+create policy "members update own name" on public.members
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- 2) Chapters (time periods) -------------------------------------------------
 create table if not exists public.chapters (
@@ -71,6 +76,7 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.chapters to authenticated;
 grant select, insert, update, delete on public.memories to authenticated;
 grant select on public.members to authenticated;
+grant update (name) on public.members to authenticated;
 grant execute on function public.is_member() to authenticated;
 
 -- 5) Private bucket for photos -----------------------------------------------

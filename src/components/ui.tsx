@@ -58,7 +58,7 @@ export function Photo({ tone, style, radius = 16, iconSize = 28 }: PhotoProps) {
 }
 
 /** A real photo (storage path or URI) with the gradient placeholder while loading / when missing. */
-export function MemoryPhoto({ path, ...props }: PhotoProps & { path?: string }) {
+export function MemoryPhoto({ path, fit = 'cover', ...props }: PhotoProps & { path?: string; fit?: 'cover' | 'contain' }) {
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function MemoryPhoto({ path, ...props }: PhotoProps & { path?: string }) 
   return (
     <Image
       source={{ uri: url }}
-      contentFit="cover"
+      contentFit={fit}
       transition={200}
       style={[{ borderRadius: props.radius ?? 16, overflow: 'hidden', backgroundColor: colors.soft }, props.style as StyleProp<ImageStyle>]}
     />

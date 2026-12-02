@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,26 +8,31 @@ import { DateField } from '@/components/date-field';
 import { AppText, Button, Chip, MemoryPhoto, type IconName } from '@/components/ui';
 import { colors, fonts, spacing, type Tone } from '@/constants/theme';
 import { useMemories } from '@/data/store';
-import { pickPhotos, uploadPhoto, type PickedPhoto } from '@/lib/photos';
+import { pickPhotos, uploadPhoto } from '@/lib/photos';
 import { notify } from '@/utils/confirm';
-import { errorMessage } from '@/utils/errors';
 import { isValidISO, toISO, today } from '@/utils/date';
+import { errorMessage } from '@/utils/errors';
 
 const TONES: Tone[] = ['rose', 'peach', 'lavender', 'sky', 'sage', 'sunset'];
 const MAX_PHOTOS = 10;
 
-/** 06 · Add memory */
-export default function NewMemoryScreen() {
-  const { chapters, addMemory } = useMemories();
+/** A photo in the form: either already saved (`path`) or newly picked (`uri`). */
+type FormPhoto = { key: string; path?: string; uri?: string };
+
+/** 06 · Add memory — or edit one with `/new-memory?id=…` */
+export default function MemoryFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { chapters, memories, addMemory, updateMemory } = useMemories();
+  const editing = id ? memories.find((m) => m.id === id) : undefined;
   const ongoing = chapters.find((c) => !c.endDate) ?? chapters[chapters.length - 1];
 
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState(toISO(today()));
-  const [location, setLocation] = useState('');
-  const [story, setStory] = useState('');
-  const [song, setSong] = useState('');
-  const [chapterId, setChapterId] = useState(ongoing?.id ?? '');
-  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [date, setDate] = useState(editing?.date ?? toISO(today()));
+  const [location, setLocation] = useState(editing?.location ?? '');
+  const [story, setStory] = useState(editing?.story ?? '');
+  const [song, setSong] = useState(editing?.song ?? '');
+  const [chapterId, setChapterId] = useState(editing?.chapterId ?? ongoing?.id ?? '');
+  const [photos, setPhotos] = useState<FormPhoto[]>(() => (editing?.photos ?? []).map((path) => ({ key: path, path })));
   const [picking, setPicking] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
 
@@ -39,7 +44,7 @@ export default function NewMemoryScreen() {
     setPicking(true);
     try {
       const picked = await pickPhotos(MAX_PHOTOS - photos.length);
-      setPhotos((prev) => [...prev, ...picked].slice(0, MAX_PHOTOS));
+      setPhotos((prev) => [...prev, ...picked.map((p) => ({ key: p.uri, uri: p.uri }))].slice(0, MAX_PHOTOS));
     } catch (e) {
       notify('Could not open photos', errorMessage(e));
     } finally {
@@ -51,28 +56,52 @@ export default function NewMemoryScreen() {
     if (!canSave) return;
     try {
       const paths: string[] = [];
-      for (let i = 0; i < photos.length; i++) {
-        setProgress(`Uploading photo ${i + 1}/${photos.length}…`);
-        paths.push(await uploadPhoto(photos[i].uri, chapterId));
+      const newCount = photos.filter((p) => p.uri).length;
+      let uploaded = 0;
+      for (const p of photos) {
+        if (p.path) {
+          paths.push(p.path);
+        } else if (p.uri) {
+          uploaded += 1;
+          setProgress(`Uploading photo ${uploaded}/${newCount}…`);
+          paths.push(await uploadPhoto(p.uri, chapterId));
+        }
       }
       setProgress('Saving…');
-      const created = await addMemory({
+      const input = {
         chapterId,
         title: title.trim(),
         date,
         location: location.trim(),
         story: story.trim(),
         song: song.trim() || undefined,
-        tone: TONES[Math.floor(Math.random() * TONES.length)],
+        tone: editing?.tone ?? TONES[Math.floor(Math.random() * TONES.length)],
         photos: paths,
-      });
-      router.back();
-      router.push({ pathname: '/memory/[id]', params: { id: created.id } });
+      };
+      if (editing) {
+        const removed = editing.photos.filter((p) => !paths.includes(p));
+        await updateMemory(editing.id, input, removed);
+        router.back();
+      } else {
+        const created = await addMemory(input);
+        router.replace({ pathname: '/memory/[id]', params: { id: created.id } });
+      }
     } catch (e) {
       setProgress(null);
       notify('Could not save', errorMessage(e));
     }
   };
+
+  if (id && !editing) {
+    return (
+      <SafeAreaView style={styles.emptyWrap}>
+        <AppText>Memory not found.</AppText>
+        <Pressable onPress={() => router.back()}>
+          <AppText color={colors.accent}>Go back</AppText>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
 
   if (chapters.length === 0) {
     return (
@@ -95,7 +124,7 @@ export default function NewMemoryScreen() {
         <Pressable onPress={() => router.back()} hitSlop={8} disabled={progress !== null}>
           <AppText color={colors.textSecondary}>Cancel</AppText>
         </Pressable>
-        <AppText variant="titleMedium">New memory</AppText>
+        <AppText variant="titleMedium">{editing ? 'Edit memory' : 'New memory'}</AppText>
         <Pressable onPress={save} disabled={!canSave} hitSlop={8}>
           <AppText variant="bodyBold" color={canSave ? colors.accent : colors.border}>
             Save
@@ -115,14 +144,22 @@ export default function NewMemoryScreen() {
               </Pressable>
             )}
             {photos.map((p, i) => (
-              <View key={p.uri}>
-                <MemoryPhoto path={p.uri} tone="rose" radius={18} style={styles.photo} />
+              <View key={p.key}>
+                <MemoryPhoto path={p.path ?? p.uri} tone="rose" radius={18} style={styles.photo} />
                 <Pressable
                   onPress={() => setPhotos((prev) => prev.filter((_, j) => j !== i))}
                   style={styles.remove}
+                  hitSlop={6}
                   accessibilityLabel="Remove photo">
                   <Ionicons name="close" size={14} color={colors.onAccent} />
                 </Pressable>
+                {i === 0 && (
+                  <View style={styles.coverTag}>
+                    <AppText variant="label" color={colors.onAccent}>
+                      Cover
+                    </AppText>
+                  </View>
+                )}
               </View>
             ))}
           </ScrollView>
@@ -171,7 +208,7 @@ export default function NewMemoryScreen() {
               {progress}
             </AppText>
           ) : null}
-          <Button label="Save memory" onPress={save} disabled={!canSave} />
+          <Button label={editing ? 'Save changes' : 'Save memory'} onPress={save} disabled={!canSave} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -226,6 +263,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(61,44,46,0.6)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  coverTag: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: 'rgba(61,44,46,0.6)',
   },
   box: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, height: 52 },
