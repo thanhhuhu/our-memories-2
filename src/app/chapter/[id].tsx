@@ -9,13 +9,15 @@ import { MemoryRow, TimelineRow } from '@/components/timeline';
 import { AppText, CoupleAvatars, IconButton, MemoryPhoto } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { byDateAsc, useMemories } from '@/data/store';
+import { confirm, notify } from '@/utils/confirm';
 import { formatRange, memoriesLabel } from '@/utils/date';
+import { errorMessage } from '@/utils/errors';
 
 const COVER = 360;
 
 export default function ChapterScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { chapters, memories } = useMemories();
+  const { chapters, memories, deleteChapter } = useMemories();
   const insets = useSafeAreaInsets();
   const chapter = chapters.find((c) => c.id === id);
 
@@ -28,6 +30,17 @@ export default function ChapterScreen() {
   }
 
   const items = memories.filter((m) => m.chapterId === chapter.id).sort(byDateAsc);
+
+  const remove = async () => {
+    const what = items.length ? `This also deletes its ${memoriesLabel(items.length)} and all their photos. ` : '';
+    if (!(await confirm(`Delete "${chapter.title}"?`, `${what}This cannot be undone.`))) return;
+    try {
+      await deleteChapter(chapter.id);
+      router.back();
+    } catch (e) {
+      notify('Could not delete', errorMessage(e));
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -78,7 +91,16 @@ export default function ChapterScreen() {
 
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
         <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
-        <IconButton icon="share-outline" size={40} background="rgba(255,255,255,0.85)" accessibilityLabel="Share" />
+        <View style={styles.actions}>
+          <IconButton
+            icon="create-outline"
+            size={40}
+            background="rgba(255,255,255,0.85)"
+            onPress={() => router.push({ pathname: '/new-chapter', params: { id: chapter.id } })}
+            accessibilityLabel="Edit chapter"
+          />
+          <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete chapter" />
+        </View>
       </View>
     </View>
   );
@@ -98,6 +120,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', gap: 10 },
   topBar: {
     position: 'absolute',
     left: 20,

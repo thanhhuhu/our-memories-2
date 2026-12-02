@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AuthorAvatar } from '@/components/author';
 import { AppText, Button, Card, CoupleAvatars, IconButton, MemoryPhoto, SectionHeader } from '@/components/ui';
 import { couple } from '@/config';
 import { colors, shadow, spacing } from '@/constants/theme';
@@ -98,7 +99,12 @@ export default function HomeScreen() {
               key={m.id}
               onPress={() => router.push({ pathname: '/memory/[id]', params: { id: m.id } })}
               style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}>
-              <MemoryPhoto path={m.photos[0]} tone={m.tone} radius={20} style={{ width: 150, height: 180 }} />
+              <View>
+                <MemoryPhoto path={m.photos[0]} tone={m.tone} radius={20} style={{ width: 150, height: 180 }} />
+                <View style={styles.tileAuthor}>
+                  <AuthorAvatar userId={m.createdBy} size={26} />
+                </View>
+              </View>
               <AppText variant="bodyBold" numberOfLines={1}>
                 {m.title}
               </AppText>
@@ -124,6 +130,7 @@ const styles = StyleSheet.create({
   empty: { padding: 20, gap: 14 },
   tiles: { paddingHorizontal: spacing.screen, gap: 14 },
   tile: { width: 150, gap: 6 },
+  tileAuthor: { position: 'absolute', left: 8, top: 8 },
   annIcon: {
     width: 48,
     height: 48,

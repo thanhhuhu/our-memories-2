@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,14 +13,18 @@ import { notify } from '@/utils/confirm';
 import { errorMessage } from '@/utils/errors';
 import { isValidISO, toISO, today } from '@/utils/date';
 
-export default function NewChapterScreen() {
-  const { addChapter } = useMemories();
-  const [title, setTitle] = useState('');
-  const [start, setStart] = useState(toISO(today()));
-  const [ongoing, setOngoing] = useState(true);
-  const [end, setEnd] = useState(toISO(today()));
-  const [tone, setTone] = useState<Tone>('rose');
-  const [description, setDescription] = useState('');
+/** Add a chapter — or edit one with `/new-chapter?id=…` */
+export default function ChapterFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { chapters, addChapter, updateChapter } = useMemories();
+  const editing = id ? chapters.find((c) => c.id === id) : undefined;
+
+  const [title, setTitle] = useState(editing?.title ?? '');
+  const [start, setStart] = useState(editing?.startDate ?? toISO(today()));
+  const [ongoing, setOngoing] = useState(editing ? !editing.endDate : true);
+  const [end, setEnd] = useState(editing?.endDate ?? toISO(today()));
+  const [tone, setTone] = useState<Tone>(editing?.tone ?? 'rose');
+  const [description, setDescription] = useState(editing?.description ?? '');
   const [busy, setBusy] = useState(false);
 
   const startOk = isValidISO(start);
@@ -31,13 +35,15 @@ export default function NewChapterScreen() {
     if (!canSave) return;
     setBusy(true);
     try {
-      await addChapter({
+      const input = {
         title: title.trim(),
         startDate: start,
         endDate: ongoing ? undefined : end,
         tone,
         description: description.trim(),
-      });
+      };
+      if (editing) await updateChapter(editing.id, input);
+      else await addChapter(input);
       router.back();
     } catch (e) {
       notify('Could not save', errorMessage(e));
@@ -51,7 +57,7 @@ export default function NewChapterScreen() {
         <Pressable onPress={() => router.back()} hitSlop={8}>
           <AppText color={colors.textSecondary}>Cancel</AppText>
         </Pressable>
-        <AppText variant="titleMedium">New chapter</AppText>
+        <AppText variant="titleMedium">{editing ? 'Edit chapter' : 'New chapter'}</AppText>
         <Pressable onPress={save} disabled={!canSave} hitSlop={8}>
           <AppText variant="bodyBold" color={canSave ? colors.accent : colors.border}>
             Save
@@ -116,7 +122,7 @@ export default function NewChapterScreen() {
         />
 
         <View style={{ height: 8 }} />
-        <Button label={busy ? 'Saving…' : 'Save chapter'} onPress={save} disabled={!canSave} />
+        <Button label={busy ? 'Saving…' : editing ? 'Save changes' : 'Save chapter'} onPress={save} disabled={!canSave} />
       </ScrollView>
     </SafeAreaView>
   );

@@ -18,6 +18,9 @@ export function errorMessage(e: unknown): string {
   if (lower.includes('could not find the table') || (lower.includes('relation') && lower.includes('does not exist'))) {
     return `${msg}\n\nThe database tables are missing. Run supabase/schema.sql in Supabase → SQL Editor.`;
   }
+  if (lower.includes('column') && lower.includes('name') && lower.includes('does not exist')) {
+    return `${msg}\n\nRun supabase/migrations/002_member_names.sql in Supabase → SQL Editor.`;
+  }
   if (lower.includes('bucket not found')) {
     return `${msg}\n\nThe "photos" bucket is missing. Run supabase/schema.sql in Supabase → SQL Editor.`;
   }

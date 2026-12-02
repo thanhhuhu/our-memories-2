@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AuthorChip } from '@/components/author';
 import { AppText, Card, IconButton, MemoryPhoto, MetaChip } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
@@ -60,7 +61,13 @@ export default function MemoryScreen() {
               onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
               scrollEventThrottle={32}>
               {slides.map((path, i) => (
-                <MemoryPhoto key={path ?? i} path={path} tone={memory.tone} radius={0} iconSize={36} style={{ width, height: HEIGHT }} />
+                <Pressable
+                  key={path ?? i}
+                  disabled={!path}
+                  onPress={() => router.push({ pathname: '/viewer/[id]', params: { id: memory.id, index: String(i) } })}
+                  accessibilityLabel="Open photo full screen">
+                  <MemoryPhoto path={path} tone={memory.tone} radius={0} iconSize={36} style={{ width, height: HEIGHT }} />
+                </Pressable>
               ))}
             </ScrollView>
           )}
@@ -81,6 +88,7 @@ export default function MemoryScreen() {
 
         <View style={styles.sheet}>
           <View style={styles.chips}>
+            <AuthorChip userId={memory.createdBy} />
             <MetaChip icon="calendar-outline" label={formatDate(memory.date)} />
             {memory.location ? <MetaChip icon="location-outline" label={memory.location} /> : null}
             {chapter ? <MetaChip icon="time-outline" label={chapter.title} /> : null}
@@ -104,7 +112,7 @@ export default function MemoryScreen() {
 
           {memory.photos.length > 1 && (
             <AppText variant="caption" color={colors.textSecondary}>
-              {memory.photos.length} photos · swipe the picture above
+              {memory.photos.length} photos · swipe or tap the picture to view
             </AppText>
           )}
         </View>
@@ -112,7 +120,16 @@ export default function MemoryScreen() {
 
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
         <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
-        <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete memory" />
+        <View style={styles.actions}>
+          <IconButton
+            icon="create-outline"
+            size={40}
+            background="rgba(255,255,255,0.85)"
+            onPress={() => router.push({ pathname: '/new-memory', params: { id: memory.id } })}
+            accessibilityLabel="Edit memory"
+          />
+          <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete memory" />
+        </View>
       </View>
     </View>
   );
@@ -142,6 +159,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  actions: { flexDirection: 'row', gap: 10 },
   topBar: {
     position: 'absolute',
     left: 20,
