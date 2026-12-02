@@ -25,6 +25,7 @@ Xem như trên điện thoại: nhấn **F12 → Ctrl + Shift + M** trong Chrome
 
 1. Vào https://supabase.com → **Start your project** → tạo project mới (Region: **Singapore** cho nhanh).
 2. **SQL Editor → New query** → dán toàn bộ file `supabase/schema.sql` → **Run**.
+   Sau đó chạy lần lượt từng file trong `supabase/migrations/` (`002_…`, `003_…`) theo thứ tự số. Chạy lại nhiều lần cũng không sao.
    (Tạo bảng `chapters`, `memories`, kho ảnh `photos` riêng tư và phân quyền chỉ cho hai bạn.)
 3. **Authentication → Users → Add user → Create new user**: tạo **2 tài khoản** (email + mật khẩu)
    cho bạn và người yêu. Bật "Auto Confirm User".
@@ -77,7 +78,8 @@ src/
   app/                  mỗi file là một màn hình (Expo Router)
     (tabs)/home.tsx     Trang chủ: số ngày bên nhau, kỷ niệm gần đây
     (tabs)/journey.tsx  Timeline các giai đoạn (+ tạo giai đoạn mới)
-    (tabs)/us.tsx       Thống kê, trạng thái đồng bộ, đăng xuất
+    (tabs)/bucket.tsx   Danh sách việc muốn làm cùng nhau (Wishes)
+    (tabs)/us.tsx       Ảnh đại diện, tên, thống kê, đăng xuất
     chapter/[id].tsx    Chi tiết giai đoạn
     memory/[id].tsx     Chi tiết kỷ niệm (vuốt ảnh, xoá)
     new-memory.tsx      Thêm kỷ niệm + chọn ảnh từ thư viện
@@ -87,12 +89,12 @@ src/
   lib/supabase.ts       kết nối Supabase, link ảnh riêng tư
   lib/photos.ts         chọn ảnh, nén, upload
 supabase/schema.sql     bảng + bảo mật + kho ảnh
+supabase/migrations/    các bản cập nhật database (chạy theo thứ tự số)
 public/                 manifest, icon để "Thêm vào màn hình chính"
 ```
 
 ## Ý tưởng làm tiếp
 
 - Sửa kỷ niệm / giai đoạn đã tạo.
-- Tab **Map**: bản đồ những nơi đã đi (Leaflet / Google Maps).
 - Nhắc ngày kỷ niệm qua email (Supabase Edge Functions + cron).
 - Sau này muốn app thật trên App Store / Google Play: cùng code này, build bằng `eas build`.

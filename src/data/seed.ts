@@ -18,6 +18,8 @@ export type Memory = {
   story: string;
   tone: Tone;
   song?: string;
+  /** YouTube / Spotify link for the song. */
+  songUrl?: string;
   /** Storage paths (cloud) or local URIs. Empty = gradient placeholder. */
   photos: string[];
   /** auth user id of whoever added it (cloud mode only). */

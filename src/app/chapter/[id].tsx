@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MemoryRow, TimelineRow } from '@/components/timeline';
-import { AppText, CoupleAvatars, IconButton, MemoryPhoto } from '@/components/ui';
+import { CouplePhotos } from '@/components/author';
+import { AppText, IconButton, MemoryPhoto } from '@/components/ui';
 import { colors, spacing } from '@/constants/theme';
 import { byDateAsc, useMemories } from '@/data/store';
 import { confirm, notify } from '@/utils/confirm';
@@ -69,9 +70,18 @@ export default function ChapterScreen() {
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <AppText variant="titleMedium">Chapter journal</AppText>
-            <CoupleAvatars size={30} />
+            <CouplePhotos size={30} />
           </View>
-          <AppText color={colors.textSecondary}>{chapter.description}</AppText>
+          {chapter.description ? <AppText color={colors.textSecondary}>{chapter.description}</AppText> : null}
+          <Pressable
+            onPress={() => router.push({ pathname: '/new-memory', params: { chapterId: chapter.id } })}
+            style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button">
+            <Ionicons name="add" size={20} color={colors.accent} />
+            <AppText variant="bodyBold" color={colors.accent}>
+              Add a memory to this chapter
+            </AppText>
+          </Pressable>
 
           <View style={{ marginTop: 4 }}>
             {items.map((m, i) => (
@@ -83,7 +93,7 @@ export default function ChapterScreen() {
               </TimelineRow>
             ))}
             {items.length === 0 && (
-              <AppText color={colors.textSecondary}>No memories here yet — tap + to add one.</AppText>
+              <AppText color={colors.textSecondary}>No memories here yet.</AppText>
             )}
           </View>
         </View>
@@ -120,6 +130,18 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 48,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.accent,
+    backgroundColor: colors.soft,
+  },
   actions: { flexDirection: 'row', gap: 10 },
   topBar: {
     position: 'absolute',

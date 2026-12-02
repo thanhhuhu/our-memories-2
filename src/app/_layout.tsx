@@ -15,6 +15,9 @@ import { MemoriesProvider, useMemories } from '@/data/store';
 
 SplashScreen.preventAutoHideAsync();
 
+// On web a 'modal' opened from a tab can sit under the floating tab bar, so use a normal full-screen card there.
+const MODAL = Platform.OS === 'web' ? 'card' : 'modal';
+
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     // Load the icon font up front: otherwise every <Ionicons> starts its own download,
@@ -64,9 +67,9 @@ function Gate() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="chapter/[id]" />
       <Stack.Screen name="memory/[id]" />
-      <Stack.Screen name="new-memory" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="new-chapter" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="viewer/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+      <Stack.Screen name="new-memory" options={{ presentation: MODAL }} />
+      <Stack.Screen name="new-chapter" options={{ presentation: MODAL }} />
+      <Stack.Screen name="viewer/[id]" options={{ presentation: Platform.OS === 'web' ? 'card' : 'fullScreenModal', animation: 'fade' }} />
     </Stack>
   );
 }

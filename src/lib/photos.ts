@@ -48,3 +48,19 @@ export async function deletePhotos(paths: string[]) {
   if (!supabase || paths.length === 0) return;
   await supabase.storage.from(PHOTO_BUCKET).remove(paths);
 }
+
+/** Picks one photo and returns a 400×400 centre-cropped JPEG for a profile picture. */
+export async function pickAvatar(): Promise<string | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+  if (result.canceled || !result.assets[0]) return null;
+  const { uri, width = 0, height = 0 } = result.assets[0];
+  const ctx = ImageManipulator.manipulate(uri);
+  if (width && height) {
+    const side = Math.min(width, height);
+    ctx.crop({ originX: Math.round((width - side) / 2), originY: Math.round((height - side) / 2), width: side, height: side });
+  }
+  ctx.resize({ width: 400 });
+  const image = await ctx.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+  return saved.uri;
+}
