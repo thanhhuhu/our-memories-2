@@ -3,6 +3,10 @@
 Web app lưu kỷ niệm của hai người, dùng chung trên Android (Chrome) và iPhone (Safari).
 Làm bằng Expo + React Native Web + TypeScript, dữ liệu lưu trên **Supabase**, deploy lên **Vercel**.
 
+> 🛠️ **Backend tự làm:** thư mục [`backend/`](backend/README.md) (NestJS + Drizzle + PostgreSQL) — đang tập để thay dần Supabase.
+> Hướng dẫn chạy và lộ trình từng bước nằm trong `backend/README.md`. Web hiện vẫn chạy với Supabase như bình thường.
+
+
 ---
 
 ## 1. Chạy thử trên máy (Windows)

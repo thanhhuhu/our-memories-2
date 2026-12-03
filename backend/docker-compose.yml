@@ -1,0 +1,23 @@
+# Local PostgreSQL for development.
+#   Start:  npm run db:up      (or: docker compose up -d)
+#   Stop:   npm run db:down
+# Data is kept in the "pgdata" volume between restarts.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: memories
+      POSTGRES_PASSWORD: memories
+      POSTGRES_DB: memories
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U memories']
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
