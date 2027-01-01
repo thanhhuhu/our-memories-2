@@ -286,16 +286,28 @@ export function MemoriesProvider({ children }: { children: ReactNode }) {
       todo: (id) => setTodos(without(id)),
       saving: (id) => setSavings(without(id)),
     };
+    /** A reload that was already under way doesn't have this change yet: see `refresh`. */
+    const noteChange = () => {
+      saved.current += 1;
+      lastLoaded.current = '';
+    };
     const stopWatching = remote.watch({
-      saved: (kind, item) => put[kind](item),
-      removed: (kind, id) => drop[kind](id),
+      saved: (kind, item) => {
+        noteChange();
+        put[kind](item);
+      },
+      removed: (kind, id) => {
+        noteChange();
+        drop[kind](id);
+      },
       heart: (h, on) => {
+        noteChange();
         const same = (x: Heart) => x.kind === h.kind && x.targetId === h.targetId && x.userId === h.userId;
         setHearts((prev) => (!on ? prev.filter((x) => !same(x)) : prev.some(same) ? prev : [...prev, h]));
       },
       reloadSoon: refreshSoon,
     });
-    const stopPolling = pollMs ? pollWhileVisible(pollMs, refresh) : undefined;
+    const stopPolling = pollMs ? pollWhileVisible(pollMs, () => !remote?.isLive?.() && refresh()) : undefined;
 
     // 4) Coming back to the app after a while (phone was locked, tab in background): catch up.
     const stopListening = onReturn(() => {

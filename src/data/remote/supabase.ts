@@ -167,7 +167,7 @@ export function createSupabaseRemote(db: SupabaseClient): Remote {
   let hasSongUrl = true;
 
   return {
-    info: { name: 'Supabase', passwordReset: true, asksCurrentPassword: false, minPassword: 6, optimizesPhotos: true },
+    info: { name: 'Supabase', resetsSignedOut: false, asksCurrentPassword: false, minPassword: 6, optimizesPhotos: true },
     cachePrefix: 'our-memories/cache/',
     staleMs: 30_000,
 

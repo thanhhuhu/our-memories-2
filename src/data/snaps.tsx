@@ -30,34 +30,48 @@ export function SnapsProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id;
   /** Goes up when we start and finish a change: a list asked for before that is out of date. */
   const changes = useRef(0);
+  const signedIn = useRef(false);
 
   const load = useCallback(async () => {
     if (!remote) return;
-    const before = changes.current;
-    let list: Snap[] | null;
-    try {
-      list = await remote.loadSnaps();
-    } catch {
-      return; // no connection: keep what we have
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const before = changes.current;
+      let list: Snap[] | null;
+      try {
+        list = await remote.loadSnaps();
+      } catch {
+        return; // no connection: keep what we have
+      }
+      if (remote.pollMs && !signedIn.current) return;
+      if (remote.pollMs && changes.current !== before) continue; // out of date: ask again
+      setAvailable(!!list);
+      if (list) setSnaps(list);
+      return;
     }
-    if (remote.pollMs && changes.current !== before) return; // the next reload brings it
-    setAvailable(!!list);
-    if (list) setSnaps(list);
   }, []);
 
   // Cloud: load, then follow changes live.
   useEffect(() => {
     if (!remote || !userId) return;
     const { pollMs } = remote;
+    signedIn.current = true;
     load();
     const stopWatching = remote.watchSnaps(
-      (snap) => setSnaps((prev) => [snap, ...prev.filter((x) => x.id !== snap.id)].sort(newestFirst)),
-      (id) => setSnaps((prev) => prev.filter((x) => x.id !== id)),
+      (snap) => {
+        changes.current += 1;
+        setSnaps((prev) => [snap, ...prev.filter((x) => x.id !== snap.id)].sort(newestFirst));
+      },
+      (id) => {
+        changes.current += 1;
+        setSnaps((prev) => prev.filter((x) => x.id !== id));
+      },
+      load,
     );
-    // No live connection: look again from time to time, and when the app comes back.
-    const stopPolling = pollMs ? pollWhileVisible(pollMs, load) : undefined;
+    // While there is no live connection: look again from time to time, and when the app comes back.
+    const stopPolling = pollMs ? pollWhileVisible(pollMs, () => !remote?.isLive?.() && load()) : undefined;
     const stopListening = pollMs ? onReturn(load) : undefined;
     return () => {
+      signedIn.current = false;
       changes.current += 1; // an answer still on its way belongs to the old account
       stopWatching();
       stopPolling?.();

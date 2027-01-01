@@ -1,19 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { couple } from '@/config';
 import { colors, fonts } from '@/constants/theme';
 import { useMemories } from '@/data/store';
+import { hideResetToken } from '@/lib/reset-link';
 import { formatDate } from '@/utils/date';
 
 import { AppText, Button, CoupleAvatars } from './ui';
 
 /** 01 · Unlock — sign in with one of your two accounts. */
 export function LoginScreen() {
-  const { signIn, sendPasswordReset, backend } = useMemories();
+  const { signIn, sendPasswordReset } = useMemories();
   const [info, setInfo] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -105,13 +106,11 @@ export function LoginScreen() {
             ) : (
               <Button label="Unlock" onPress={submit} disabled={!email || !password} />
             )}
-            {backend?.passwordReset !== false && (
-              <Pressable onPress={forgot} disabled={busy} style={styles.link} accessibilityRole="button">
-                <AppText variant="caption" color={colors.accent}>
-                  Forgot password?
-                </AppText>
-              </Pressable>
-            )}
+            <Pressable onPress={forgot} disabled={busy} style={styles.link} accessibilityRole="button">
+              <AppText variant="caption" color={colors.accent}>
+                Forgot password?
+              </AppText>
+            </Pressable>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -122,6 +121,10 @@ export function LoginScreen() {
 /** Shown after opening a password-reset link: choose a new password. */
 export function NewPasswordScreen() {
   const { changePassword, signOut } = useMemories();
+  useEffect(() => {
+    const timer = setTimeout(hideResetToken, 0);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <LinearGradient colors={[colors.soft, colors.bg]} style={{ flex: 1 }}>
       <SafeAreaView style={{ flex: 1 }}>
@@ -130,7 +133,7 @@ export function NewPasswordScreen() {
             <Ionicons name="key-outline" size={40} color={colors.accent} />
             <AppText variant="titleLarge">Set a new password</AppText>
           </View>
-          <PasswordForm onSave={changePassword} label="Save new password" />
+          <PasswordForm onSave={changePassword} label="Save new password" forgotten />
           <Pressable onPress={signOut} style={styles.link}>
             <AppText variant="caption" color={colors.textSecondary}>
               Cancel
@@ -143,9 +146,18 @@ export function NewPasswordScreen() {
 }
 
 /** Two password fields + save button. Used on the reset screen and in the Us tab. */
-export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (pw: string, current?: string) => Promise<string | null>; label?: string }) {
+export function PasswordForm({
+  onSave,
+  label = 'Change password',
+  forgotten = false,
+}: {
+  onSave: (pw: string, current?: string) => Promise<string | null>;
+  label?: string;
+  /** Came from a reset link, so there is no current password to ask for. */
+  forgotten?: boolean;
+}) {
   const { backend } = useMemories();
-  const askCurrent = !!backend?.asksCurrentPassword;
+  const askCurrent = !!backend?.asksCurrentPassword && !forgotten;
   const min = backend?.minPassword ?? 6;
   const [current, setCurrent] = useState('');
   const [pw, setPw] = useState('');

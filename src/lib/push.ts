@@ -1,6 +1,6 @@
 // Web push notifications: the browser gives us a "subscription" (an address on Apple's / Google's push
 // service), we store it on the server (Supabase or our own backend), which sends notifications to it.
-// With Supabase the sending is done by api/ on Vercel; our own backend only keeps the addresses for now.
+// With Supabase the sending is done by api/ on Vercel, otherwise by backend/src/push.
 import { Platform } from 'react-native';
 
 import { api, ApiError } from './api';
@@ -44,8 +44,6 @@ const apiStore: PushStore = {
 const store = usingApi ? apiStore : supabase ? supabaseStore : null;
 
 export const pushConfigured = !!VAPID_PUBLIC_KEY && !!store;
-/** False while the server only remembers devices and can't send anything yet. */
-export const pushSends = !usingApi;
 
 function base64UrlToBytes(s: string) {
   const pad = '='.repeat((4 - (s.length % 4)) % 4);
@@ -115,6 +113,7 @@ export async function disablePush(): Promise<PushState> {
 
 /** Asks the server to send a test notification to this account's devices. */
 export async function sendTestPush() {
+  if (usingApi) return (await api<{ sent: number }>('POST', '/push/test')).sent;
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   if (!token) throw new Error('Sign in first.');
   const res = await fetch('/api/push-test', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });

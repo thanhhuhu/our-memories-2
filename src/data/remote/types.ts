@@ -22,8 +22,8 @@ import type {
 export type BackendInfo = {
   /** Shown as "Synced with …". */
   name: string;
-  /** Can email a password-reset link. */
-  passwordReset: boolean;
+  /** A reset link doesn't sign in by itself: the new password does. */
+  resetsSignedOut: boolean;
   /** Changing the password needs the current one. */
   asksCurrentPassword: boolean;
   minPassword: number;
@@ -61,8 +61,10 @@ export interface Remote {
   info: BackendInfo;
   /** Where this backend's data is cached on the device. Different for each, so they never mix. */
   cachePrefix: string;
-  /** Without a live connection: reload this often (ms) while the app is visible. */
+  /** While there is no live connection: reload this often (ms) when the app is visible. */
   pollMs?: number;
+  /** Whether the live connection is up (then `pollMs` is not needed). */
+  isLive?: () => boolean;
   /** Coming back to the app reloads when the data is older than this (ms). */
   staleMs: number;
 
@@ -104,7 +106,7 @@ export interface Remote {
 
   /** Newest first; null when snaps aren't set up on the server. */
   loadSnaps(): Promise<Snap[] | null>;
-  watchSnaps(onSaved: (snap: Snap) => void, onRemoved: (id: string) => void): () => void;
+  watchSnaps(onSaved: (snap: Snap) => void, onRemoved: (id: string) => void, onMissed: () => void): () => void;
   addSnap(photo: string, caption: string): Promise<Snap>;
   deleteSnap(id: string): Promise<void>;
 }

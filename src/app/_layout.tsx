@@ -79,7 +79,7 @@ export default function RootLayout() {
 }
 
 function Gate() {
-  const { status, recovering } = useMemories();
+  const { status, recovering, backend } = useMemories();
   if (status === 'loading') {
     return (
       <View style={styles.center}>
@@ -87,7 +87,7 @@ function Gate() {
       </View>
     );
   }
-  if (status === 'signedOut') return <LoginScreen />;
+  if (status === 'signedOut' && !(recovering && backend?.resetsSignedOut)) return <LoginScreen />;
   if (recovering) return <NewPasswordScreen />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={screenLayout}>

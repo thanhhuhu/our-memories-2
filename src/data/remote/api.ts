@@ -1,10 +1,12 @@
 import type { Tone } from '@/constants/theme';
-import { api, apiSignIn, apiSignOut, type ApiUser, watchApiSession } from '@/lib/api';
+import { api, apiChangePassword, apiResetPassword, apiSignIn, apiSignOut, type ApiUser, watchApiSession } from '@/lib/api';
 import { API_URL } from '@/lib/backend';
+import { isLive, type LiveEvent, listenLive } from '@/lib/live';
+import { forgetResetToken, resetToken } from '@/lib/reset-link';
 
 import type { BucketDetails, BucketItem, Chapter, ChapterInput, Comment, Entry, Heart, Memory, MemoryInput, Saving, Snap, WishTodo } from '../types';
 import { toPeople } from './people';
-import type { Remote } from './types';
+import type { LiveHandlers, Remote } from './types';
 
 // ---------- rows → app types (null becomes undefined) ----------
 type Nullable<T> = { [K in keyof T]: undefined extends T[K] ? Exclude<T[K], undefined> | null : T[K] };
@@ -97,19 +99,58 @@ const messageFrom = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** For the sign-in screens: the message, or null when it worked. */
 const attempt = (work: Promise<unknown>) => work.then(() => null, messageFrom);
 
-/** Our own backend (backend/). No live connection yet: the store reloads every `pollMs` instead. */
+/** Applies one change from the live connection. */
+function applyEvent({ resource, op, row }: LiveEvent, live: LiveHandlers) {
+  const removed = op === 'delete';
+  const { id } = row as { id: string };
+  switch (resource) {
+    case 'heart':
+      return live.heart(row as Heart, !removed);
+    case 'member':
+      return live.reloadSoon();
+    case 'chapter':
+    case 'memory':
+      if (removed) {
+        live.removed(resource, id);
+        return live.reloadSoon(); // wishes may have lost their memory, a chapter its memories
+      }
+      return resource === 'chapter' ? live.saved('chapter', toChapter(row as ChapterRow)) : live.saved('memory', toMemory(row as MemoryRow));
+    case 'entry':
+      return removed ? live.removed('entry', id) : live.saved('entry', toEntry(row as Entry));
+    case 'comment':
+      return removed ? live.removed('comment', id) : live.saved('comment', row as Comment);
+    case 'wish':
+      return removed ? live.removed('wish', id) : live.saved('wish', toWish(row as WishRow));
+    case 'todo':
+      return removed ? live.removed('todo', id) : live.saved('todo', toTodo(row as TodoRow));
+    case 'saving':
+      return removed ? live.removed('saving', id) : live.saved('saving', toSaving(row as SavingRow));
+  }
+}
+
+/** Our own backend (backend/). */
 export const apiRemote: Remote = {
-  info: { name: 'your own server', passwordReset: false, asksCurrentPassword: true, minPassword: 8, optimizesPhotos: false },
+  info: { name: 'your own server', resetsSignedOut: true, asksCurrentPassword: true, minPassword: 8, optimizesPhotos: false },
   // Accounts moved from Supabase keep their ids, so the server is part of the name.
   cachePrefix: `our-memories/api-cache/${API_URL}/`,
   pollMs: 30_000,
+  isLive,
   staleMs: 5_000,
 
-  watchSession: (onSession) => watchApiSession((s) => onSession(s && { user: { id: s.user.id, email: s.user.email } })),
+  watchSession: (onSession, onRecovery) => {
+    if (resetToken()) onRecovery();
+    return watchApiSession((s) => onSession(s && { user: { id: s.user.id, email: s.user.email } }));
+  },
   signIn: (email, password) => attempt(apiSignIn(email, password)),
-  signOut: async () => apiSignOut(),
-  sendPasswordReset: async () => 'Your own server can’t email a reset link yet.',
-  changePassword: (newPassword, currentPassword) => attempt(api('POST', '/auth/password', { body: { currentPassword, newPassword } })),
+  signOut: async () => {
+    forgetResetToken();
+    apiSignOut();
+  },
+  sendPasswordReset: (email) => attempt(api('POST', '/auth/forgot-password', { body: { email }, anonymous: true })),
+  changePassword: (newPassword, currentPassword) => {
+    const token = resetToken();
+    return attempt(token ? apiResetPassword(token, newPassword).then(forgetResetToken) : apiChangePassword(currentPassword, newPassword));
+  },
 
   async load(_user, apply) {
     let all: Bootstrap;
@@ -132,7 +173,7 @@ export const apiRemote: Remote = {
     });
     return null;
   },
-  watch: () => () => {},
+  watch: (live) => listenLive({ onChange: (event) => applyEvent(event, live), onConnect: live.reloadSoon }),
 
   addChapter: async (c) => toChapter(await api('POST', '/chapters', { body: chapterBody(c) })),
   updateChapter: async (id, c) => toChapter(await api('PATCH', `/chapters/${id}`, { body: chapterBody(c) })),
@@ -172,7 +213,15 @@ export const apiRemote: Remote = {
   },
 
   loadSnaps: async () => (await api<SnapRow[]>('GET', '/snaps')).map(toSnap),
-  watchSnaps: () => () => {},
+  watchSnaps: (onSaved, onRemoved, onMissed) =>
+    listenLive({
+      onChange: ({ resource, op, row }) => {
+        if (resource !== 'snap') return;
+        if (op === 'delete') onRemoved((row as { id: string }).id);
+        else onSaved(toSnap(row as SnapRow));
+      },
+      onConnect: onMissed,
+    }),
   addSnap: async (photoPath, caption) => toSnap(await api('POST', '/snaps', { body: { photoPath, caption } })),
   deleteSnap: (id) => api('DELETE', `/snaps/${id}`),
 };
