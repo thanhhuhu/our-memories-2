@@ -8,6 +8,7 @@ import { ChaptersModule } from './chapters/chapters.module.js';
 import * as schema from './db/schema.js';
 import { HealthModule } from './health/health.module.js';
 import { MemoriesModule } from './memories/memories.module.js';
+import { PhotosModule } from './photos/photos.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -38,7 +39,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     ChaptersModule,
     MemoriesModule,
-    // Step 4+ (see README.md)
+    PhotosModule,
+    // Step 5+ (see README.md)
   ],
 })
 export class AppModule {}
