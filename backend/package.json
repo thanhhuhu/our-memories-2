@@ -21,6 +21,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "user:create": "node scripts/user-create.mjs",
     "user:password": "node scripts/user-password.mjs",
+    "import:supabase": "node scripts/import-supabase.mjs",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:generate": "drizzle-kit generate",

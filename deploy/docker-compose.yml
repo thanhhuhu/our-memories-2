@@ -1,0 +1,72 @@
+# The server: database + API + a way in from the internet. Guide: README.md in this folder.
+name: our-memories
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: memories
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?fill in deploy/.env}
+      POSTGRES_DB: memories
+    # No "ports": only the API can reach the database.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U memories']
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://memories:${DB_PASSWORD}@db:5432/memories
+      UPLOADS_DIR: /uploads
+      PORT: 3000
+      TRUST_PROXY: '1'
+      JWT_SECRET: ${JWT_SECRET:?fill in deploy/.env}
+      CORS_ORIGINS: ${APP_URL:?fill in deploy/.env}
+      APP_URL: ${APP_URL}
+      COUPLE_START_DATE: ${COUPLE_START_DATE:-2022-05-04}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    volumes:
+      - uploads:/uploads
+
+  # Way in A (COMPOSE_PROFILES=caddy): ports 80 and 443 are open, Caddy gets the HTTPS certificate.
+  caddy:
+    image: caddy:2
+    profiles: [caddy]
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  # Way in B (COMPOSE_PROFILES=tunnel): Cloudflare Tunnel, no open ports.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    depends_on: [api]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:

@@ -1,4 +1,5 @@
 // Creates an account:  npm run user:create -- email@x.com password "Name"
+import { existsSync } from 'node:fs';
 import { hash } from 'bcryptjs';
 import pg from 'pg';
 
@@ -14,7 +15,7 @@ if (Buffer.byteLength(password) > 72) {
   process.exit(1);
 }
 
-process.loadEnvFile('.env');
+if (existsSync('.env')) process.loadEnvFile('.env'); // on the server the container sets the variables
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {

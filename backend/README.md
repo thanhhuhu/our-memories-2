@@ -159,8 +159,8 @@ Unit test cho service (mock DB như `health.controller.spec.ts`), e2e cho các l
 login → tạo chapter → tạo memory → bình luận → xoá.
 
 ### Bước 9 — Lên VPS
-`Dockerfile` cho API + `docker-compose` (API + PostgreSQL + Caddy để có HTTPS), tên miền `api.<tên-miền>`,
-sao lưu database mỗi đêm (`pg_dump`). Chuyển dữ liệu từ Supabase (cũng là PostgreSQL) bằng `pg_dump` các bảng `public.*`.
+Cấu hình có sẵn trong [`deploy/`](../deploy/README.md): Docker Compose (API + PostgreSQL + HTTPS), chép dữ liệu từ Supabase,
+sao lưu và khôi phục. Làm theo hướng dẫn trong đó.
 
 ---
 

@@ -1,4 +1,5 @@
 // Sets a new password, for when the email link is no option:  npm run user:password -- email@x.com newpassword
+import { existsSync } from 'node:fs';
 import { hash } from 'bcryptjs';
 import pg from 'pg';
 
@@ -14,7 +15,7 @@ if (password.length < 8 || Buffer.byteLength(password) > 72) {
   process.exit(1);
 }
 
-process.loadEnvFile('.env');
+if (existsSync('.env')) process.loadEnvFile('.env'); // on the server the container sets the variables
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
