@@ -74,6 +74,89 @@ App mở toàn màn hình với icon trái tim, đăng nhập một lần là nh
 
 ---
 
+## 5. Tự động hoá trên GitHub (Actions)
+
+Thư mục `.github/workflows/` có 3 việc chạy tự động:
+
+| File | Chạy khi nào | Làm gì |
+|---|---|---|
+| `ci.yml` | Mỗi PR và mỗi lần push lên `main` | Kiểm tra TypeScript, lint, build web |
+| `keep-alive.yml` | 2 ngày một lần | Gọi Supabase để project miễn phí không bị tạm dừng |
+| `backup.yml` | Chủ nhật hằng tuần | Sao lưu database + toàn bộ ảnh thành file `.7z` có mật khẩu, giữ 90 ngày |
+
+### Cài secrets (làm 1 lần)
+GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Tên | Lấy ở đâu |
+|---|---|
+| `SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
+| `SUPABASE_ANON_KEY` | Cùng trang, key **anon / publishable** |
+| `SUPABASE_SERVICE_ROLE_KEY` | Cùng trang, key **service_role / secret** (chỉ để ở GitHub secrets, không bao giờ đưa vào app) |
+| `SUPABASE_DB_URL` | Supabase → nút **Connect** → **Session pooler** → URI, thay `[YOUR-PASSWORD]` bằng mật khẩu database |
+| `BACKUP_PASSWORD` | Tự đặt một mật khẩu dài; dùng để giải nén file backup |
+
+Chạy thử ngay: tab **Actions** → chọn workflow → **Run workflow**.
+
+### Lấy và khôi phục bản sao lưu
+- Tải: **Actions → Weekly backup →** lần chạy mới nhất → mục **Artifacts** → giải nén `.7z` bằng 7-Zip với `BACKUP_PASSWORD`.
+- Bên trong: `database.sql` (bảng dữ liệu), `users.sql` (tài khoản), `photos/` (ảnh gốc).
+- Khôi phục vào project Supabase mới: `psql "<DB_URL>" -f users.sql` rồi `psql "<DB_URL>" -f database.sql` (đã gồm cả bảng, quyền RLS và dữ liệu); tạo bucket `photos`, tải ảnh lên lại với cùng đường dẫn, rồi bấm **Optimize photos** trong tab Us để tạo lại ảnh thu nhỏ.
+
+> Repo public: GitHub có thể tự tắt workflow theo lịch nếu repo không có commit nào trong 60 ngày — khi nhận email báo, vào Actions bấm **Enable workflow**.
+
+## 6. Hiệu ứng, giao diện tối, sticker & GIF
+
+- **Giao diện**: tab **Us → Appearance** chọn *Auto / Light / Dark* và màu chủ đạo (Rose, Lavender, Ocean, Sage, Sunset). Lựa chọn được lưu riêng trên từng máy; đổi xong app tự tải lại. Trên app iOS/Android bản build, app tự theo chế độ sáng/tối của điện thoại.
+- **Sticker động** trong ghi chú (nút 😊 cạnh ô viết ghi chú) và trong ảnh kỷ niệm/nhật ký (ô **GIF / sticker**). Sticker dùng [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/) của Google (giấy phép CC BY 4.0), không cần cài gì thêm.
+- **Ảnh GIF từ máy** được giữ nguyên chuyển động khi tải lên (tối đa 8 MB; lớn hơn sẽ thành ảnh tĩnh).
+- **Tìm GIF (GIPHY)** — tuỳ chọn:
+  1. Vào https://developers.giphy.com → **Create an App** → chọn **API** → copy **API Key**.
+  2. Thêm vào `.env` và vào **Vercel → Settings → Environment Variables**:
+     ```
+     EXPO_PUBLIC_GIPHY_API_KEY=xxxx
+     ```
+  3. Deploy lại. Không có key thì tab GIF chỉ hiện hướng dẫn, sticker vẫn dùng bình thường.
+
+## 7. Snap (giống Locket) và thông báo đẩy
+
+**Snap**: ở trang chủ bấm **Snap now**, chụp ảnh, gõ vài chữ rồi gửi. Snap mới nhất của người kia hiện ngay trên trang chủ của bạn; bấm **See all** để xem lại tất cả.
+
+**Thông báo** sẽ báo khi người kia gửi snap, viết nhật ký, thêm kỷ niệm hoặc giai đoạn, thêm điều ước, đồ cần mua hay tiền tiết kiệm, để lại ghi chú hoặc thả tim. Khi người kia **sửa** (kỷ niệm, giai đoạn, nhật ký, điều ước, đánh dấu xong điều ước hay món đồ, đổi tên/ảnh đại diện) hoặc **xoá** (snap, kỷ niệm, giai đoạn, nhật ký, điều ước) bạn cũng nhận được thông báo. Sửa cùng một thứ nhiều lần thì thông báo mới thay cho cái cũ, không bị dồn. Ngoài ra, 8 giờ sáng (giờ Việt Nam) app nhắc trước ngày kỷ niệm 1 tuần và 1 ngày, chúc mừng đúng ngày, báo mỗi 100 ngày và mỗi tháng.
+
+Cài đặt (làm 1 lần):
+
+1. **Database**: trong Supabase → SQL Editor, chạy file `supabase/migrations/005_snaps_push.sql`, rồi chạy tiếp `supabase/migrations/006_push_on_changes.sql` (thông báo khi sửa/xoá).
+2. **Tạo cặp khoá VAPID**: trong thư mục project chạy
+   ```
+   npx web-push generate-vapid-keys
+   ```
+   Lệnh in ra *Public Key* và *Private Key*.
+3. **Vercel → Settings → Environment Variables** (chọn Production và Preview), thêm:
+
+   | Key | Giá trị |
+   |---|---|
+   | `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | Public Key ở bước 2 |
+   | `VAPID_PRIVATE_KEY` | Private Key ở bước 2 (**bí mật**) |
+   | `VAPID_SUBJECT` | `mailto:` + email của bạn, ví dụ `mailto:ban@gmail.com` |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → **service_role / secret** (**bí mật**) |
+   | `PUSH_WEBHOOK_SECRET` | Một chuỗi ngẫu nhiên dài, tự đặt |
+   | `CRON_SECRET` | Một chuỗi ngẫu nhiên dài khác |
+   | `COUPLE_START_DATE` | Ngày bắt đầu yêu, dạng `2022-05-04` (giống `src/config.ts`) |
+
+   Tạo chuỗi ngẫu nhiên trong PowerShell: `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')`.
+   Thêm xong thì vào **Deployments → ⋯ → Redeploy**.
+4. **Cho database biết gửi thông báo tới đâu**: trong Supabase → SQL Editor chạy (thay tên miền và secret của bạn):
+   ```sql
+   insert into private.push_settings (url, secret)
+   values ('https://TEN-MIEN-CUA-BAN.vercel.app/api/push', 'GIA-TRI-PUSH_WEBHOOK_SECRET')
+   on conflict (id) do update set url = excluded.url, secret = excluded.secret;
+   ```
+5. **Bật trên từng điện thoại**: mở app → tab **Us** → **Notifications** → **Turn on notifications** → bấm **Send a test**.
+   - **iPhone** (iOS 16.4 trở lên): phải mở bằng Safari → **Chia sẻ → Thêm vào MH chính**, rồi mở app từ màn hình chính mới bật được.
+   - **Android**: Chrome bật được ngay, cài app vào màn hình chính thì ổn định hơn.
+
+> Thông báo chỉ có trên bản web đã deploy (không có khi chạy `npx expo start`). Bản app iOS/Android build bằng EAS cần cách khác (expo-notifications).
+
 ## Cấu trúc
 
 ```
@@ -91,10 +174,12 @@ src/
     memory/[id].tsx     Chi tiết kỷ niệm (vuốt ảnh, xoá)
     new-memory.tsx      Thêm kỷ niệm + chọn ảnh từ thư viện
     new-chapter.tsx     Thêm giai đoạn
+    snap.tsx, snaps.tsx Chụp snap + caption, xem tất cả snap
   components/           UI dùng chung, màn hình đăng nhập, ô chọn ngày
   data/store.tsx        dữ liệu: Supabase (cloud) hoặc trình duyệt (demo)
   lib/supabase.ts       kết nối Supabase, link ảnh riêng tư
   lib/photos.ts         chọn ảnh, nén, upload
+api/                    hàm server trên Vercel: gửi thông báo (push.js), nhắc hằng ngày (daily.js)
 supabase/schema.sql     bảng + bảo mật + kho ảnh
 supabase/migrations/    các bản cập nhật database (chạy theo thứ tự số)
 public/                 manifest, icon để "Thêm vào màn hình chính"
