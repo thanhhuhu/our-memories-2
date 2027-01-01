@@ -13,8 +13,10 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   date,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -38,7 +40,23 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   name: text('name'),
   avatarPath: text('avatar_path'),
+  /** Written into every token. Raising it signs out all devices (new password). */
+  tokenVersion: integer('token_version').notNull().default(0),
   createdAt: createdAt(),
+});
+
+// "Forgot password" links. Only the SHA-256 of the token in the link is kept.
+export const emailTokens = pgTable('email_tokens', {
+  id: text('id').primaryKey(),
+  purpose: text('purpose').notNull(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  /** Changes with the password, so a link stops working after any password change. */
+  fingerprint: text('fingerprint'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
 // ---------- Story ----------
@@ -197,8 +215,42 @@ export const bucketComments = pgTable('bucket_comments', {
   createdAt: createdAt(),
 });
 
+// ---------- Snaps ----------
+export const snaps = pgTable(
+  'snaps',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    photoPath: text('photo_path').notNull(),
+    caption: text('caption').notNull().default(''),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('snaps_created_idx').on(t.createdAt.desc()),
+    check('snaps_caption_check', sql`char_length(${t.caption}) <= 120`),
+  ],
+);
+
+// One row per phone/browser that turned notifications on.
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  endpoint: text('endpoint').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  userAgent: text('user_agent'),
+  createdAt: createdAt(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
 export type Memory = typeof memories.$inferSelect;
 export type JournalEntry = typeof journalEntries.$inferSelect;
 export type BucketItem = typeof bucketItems.$inferSelect;
+export type BucketTodo = typeof bucketTodos.$inferSelect;
+export type BucketSaving = typeof bucketSavings.$inferSelect;
+export type Snap = typeof snaps.$inferSelect;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;

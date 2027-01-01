@@ -1,0 +1,8 @@
+{$API_DOMAIN} {
+	encode gzip
+	# Photos are at most 5 MB.
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy api:3000
+}

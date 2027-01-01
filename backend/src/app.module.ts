@@ -1,10 +1,26 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { DrizzleModule } from '@nestjs/drizzle';
+import { ScheduleModule } from '@nestjs/schedule';
 import { createObserveModule } from '@nestjs/observe';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { AuthModule } from './auth/auth.module.js';
+import { BootstrapModule } from './bootstrap/bootstrap.module.js';
+import { BucketModule } from './bucket/bucket.module.js';
+import { ChangesModule } from './changes/changes.module.js';
+import { ChaptersModule } from './chapters/chapters.module.js';
+import { CommentsModule } from './comments/comments.module.js';
 import * as schema from './db/schema.js';
+import { EntriesModule } from './entries/entries.module.js';
 import { HealthModule } from './health/health.module.js';
+import { HeartsModule } from './hearts/hearts.module.js';
+import { MembersModule } from './members/members.module.js';
+import { MemoriesModule } from './memories/memories.module.js';
+import { PhotosModule } from './photos/photos.module.js';
+import { PushModule } from './push/push.module.js';
+import { PushSubscriptionsModule } from './push-subscriptions/push-subscriptions.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
+import { SnapsModule } from './snaps/snaps.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -31,8 +47,23 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'our-memories-api',
     }),
 
+    ScheduleModule.forRoot(),
+    ChangesModule,
     HealthModule,
-    // Step 2+: AuthModule, ChaptersModule, MemoriesModule… (see README.md)
+    AuthModule,
+    ChaptersModule,
+    MemoriesModule,
+    PhotosModule,
+    MembersModule,
+    EntriesModule,
+    CommentsModule,
+    HeartsModule,
+    BucketModule,
+    SnapsModule,
+    PushSubscriptionsModule,
+    PushModule,
+    RealtimeModule,
+    BootstrapModule,
   ],
 })
 export class AppModule {}

@@ -4,17 +4,33 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CouplePhotos, PersonAvatar } from '@/components/author';
+import { PasswordForm } from '@/components/login';
+import { PushSettings } from '@/components/push-settings';
+import { ThemePicker } from '@/components/theme-picker';
 import { AppText, Button, Card } from '@/components/ui';
 import { couple } from '@/config';
 import { colors, fonts, spacing } from '@/constants/theme';
 import { useMemories } from '@/data/store';
-import { pickAvatar } from '@/lib/photos';
+import { createMissingThumbs, pickAvatar } from '@/lib/photos';
 import { notify } from '@/utils/confirm';
 import { formatDate, memoriesLabel } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 
 export default function UsScreen() {
-  const { mode, session, me: myId, chapters, memories, bucket, people, signOut, setMyName, setMyAvatar, error, missing } = useMemories();
+  const { mode, backend, session, me: myId, chapters, memories, entries, bucket, people, signOut, changePassword, setMyName, setMyAvatar, error, missing } = useMemories();
+  const [thumbs, setThumbs] = useState<string | null>(null);
+
+  const optimizePhotos = async () => {
+    const all = [...memories.flatMap((m) => m.photos), ...entries.flatMap((e) => e.photos)];
+    setThumbs('Checking photos…');
+    try {
+      const made = await createMissingThumbs(all, (done, total) => setThumbs(total ? `Optimizing ${done}/${total}…` : 'Checking photos…'));
+      setThumbs(made ? `Done — ${made} photos optimized ✨` : 'All photos are already optimized ✨');
+    } catch (e) {
+      setThumbs(null);
+      notify('Could not optimize', errorMessage(e));
+    }
+  };
   const photos = memories.reduce((n, m) => n + m.photos.length, 0);
   const me = people[myId];
   const [name, setName] = useState('');
@@ -75,7 +91,7 @@ export default function UsScreen() {
             color={colors.accent}
           />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="bodyBold">{mode === 'cloud' ? 'Synced with Supabase' : 'Local demo mode'}</AppText>
+            <AppText variant="bodyBold">{backend ? `Synced with ${backend.name}` : 'Local demo mode'}</AppText>
             <AppText variant="caption" color={colors.textSecondary}>
               {mode === 'cloud'
                 ? `Signed in as ${session?.user.email ?? ''}`
@@ -114,6 +130,10 @@ export default function UsScreen() {
           </Card>
         )}
 
+        {mode === 'cloud' && <PushSettings />}
+
+        <ThemePicker />
+
         {missing.length > 0 && (
           <Card style={[styles.row, { backgroundColor: colors.soft }]}>
             <Ionicons name="construct-outline" size={22} color={colors.accent} />
@@ -128,6 +148,39 @@ export default function UsScreen() {
             {error}
           </AppText>
         ) : null}
+
+        {backend?.optimizesPhotos && (
+          <Card style={[styles.row, { alignItems: 'flex-start' }]}>
+            <Ionicons name="flash-outline" size={22} color={colors.accent} />
+            <View style={{ flex: 1, gap: 8 }}>
+              <AppText variant="bodyBold">Speed up older photos</AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                New photos get a small preview automatically. Run this once to make previews for photos added before — lists load much faster.
+              </AppText>
+              {thumbs ? (
+                <AppText variant="caption" color={colors.accent}>
+                  {thumbs}
+                </AppText>
+              ) : null}
+              <Button
+                label="Optimize photos"
+                variant="secondary"
+                onPress={optimizePhotos}
+                disabled={!!thumbs && thumbs.endsWith('…')}
+              />
+            </View>
+          </Card>
+        )}
+
+        {mode === 'cloud' && (
+          <Card style={styles.nameCard}>
+            <AppText variant="bodyBold">Change password</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              Signed in as {session?.user.email}
+            </AppText>
+            <PasswordForm onSave={changePassword} />
+          </Card>
+        )}
 
         {mode === 'cloud' && <Button label="Sign out" variant="secondary" onPress={signOut} />}
       </ScrollView>

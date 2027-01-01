@@ -48,7 +48,7 @@ export default function ChapterScreen() {
       <StatusBar style="light" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 48 }}>
         <View style={{ height: COVER }}>
-          <MemoryPhoto path={items.find((m) => m.photos.length)?.photos[0]} tone={chapter.tone} radius={0} iconSize={36} style={StyleSheet.absoluteFill} />
+          <MemoryPhoto path={items.find((m) => m.photos.length)?.photos[0]} size="full" tone={chapter.tone} radius={0} iconSize={36} style={StyleSheet.absoluteFill} />
           <LinearGradient
             colors={['rgba(61,44,46,0.25)', 'rgba(61,44,46,0)', 'rgba(61,44,46,0.6)']}
             locations={[0, 0.45, 1]}
@@ -100,16 +100,16 @@ export default function ChapterScreen() {
       </ScrollView>
 
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <IconButton icon="chevron-back" size={40} background="rgba(255,255,255,0.85)" onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="chevron-back" size={40} background={colors.overlayButton} onPress={() => router.back()} accessibilityLabel="Back" />
         <View style={styles.actions}>
           <IconButton
             icon="create-outline"
             size={40}
-            background="rgba(255,255,255,0.85)"
+            background={colors.overlayButton}
             onPress={() => router.push({ pathname: '/new-chapter', params: { id: chapter.id } })}
             accessibilityLabel="Edit chapter"
           />
-          <IconButton icon="trash-outline" size={40} background="rgba(255,255,255,0.85)" onPress={remove} accessibilityLabel="Delete chapter" />
+          <IconButton icon="trash-outline" size={40} background={colors.overlayButton} onPress={remove} accessibilityLabel="Delete chapter" />
         </View>
       </View>
     </View>
