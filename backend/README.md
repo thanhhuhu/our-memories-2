@@ -3,8 +3,7 @@
 Backend riêng cho web **Our Memories**, để thay dần Supabase.
 **NestJS 12** (TypeScript) + **Drizzle ORM** + **PostgreSQL** (chạy bằng Docker).
 
-> Bước 1 (khung dự án, database, `/health`) đã làm sẵn.
-> Từ bước 2 trở đi là phần **bạn tự viết** — mỗi bước có việc cần làm, gợi ý và cách kiểm tra.
+> Bước 1–5 (khung dự án, đăng nhập, toàn bộ API) đã xong. Còn lại từ bước 6: nối frontend, realtime, lên VPS.
 
 ---
 
@@ -67,7 +66,9 @@ Bảng bên dưới mỗi bước là API cần có — frontend sẽ gọi đú
 ### ✅ Bước 1 — Khung dự án *(đã xong)*
 NestJS + Drizzle + PostgreSQL, 12 bảng trong `src/db/schema.ts`, `GET /health`, test mẫu.
 
-### Bước 2 — Đăng nhập (JWT)
+### ✅ Bước 2 — Đăng nhập (JWT) *(đã xong)*
+Code ở `src/auth/`. Thêm `POST /auth/password` `{currentPassword, newPassword}` để đổi mật khẩu.
+
 Chỉ 2 tài khoản, không cho tự đăng ký.
 
 | API | Mô tả |
@@ -84,7 +85,7 @@ Việc cần làm:
 
 ✔️ Xong khi: login đúng → có token; gọi `/auth/me` không token → **401**; có token → thông tin user. Viết test cho cả hai.
 
-### Bước 3 — Giai đoạn & kỷ niệm (CRUD)
+### ✅ Bước 3 — Giai đoạn & kỷ niệm (CRUD) *(đã xong)*
 | API | Mô tả |
 |---|---|
 | `GET /chapters` · `POST /chapters` · `PATCH /chapters/:id` · `DELETE /chapters/:id` | Giai đoạn |
@@ -95,7 +96,10 @@ trả **404** khi không tìm thấy; ngày dạng `YYYY-MM-DD`; `end_date >= st
 
 ✔️ Xong khi: tạo/sửa/xoá được qua Postman/Thunder Client; xoá chapter thì memories của nó cũng mất (cascade).
 
-### Bước 4 — Ảnh
+### ✅ Bước 4 — Ảnh *(đã xong)*
+`POST /photos` nhận thêm field `folder` (vd. `snaps/<user id>`). `POST /photos/urls` `{paths}` trả `[{path, url}]`: link có chữ ký,
+dùng được 7 ngày, ghép với địa chỉ API ở phía trước. Ảnh nằm trong `backend/uploads` (đổi bằng `UPLOADS_DIR`), **nhớ sao lưu thư mục này**.
+
 | API | Mô tả |
 |---|---|
 | `POST /photos` (multipart, field `file`) | Lưu ảnh, trả `{ path }` |
@@ -108,7 +112,11 @@ Vì thẻ `<img>` không gửi được header, dùng link có chữ ký ngắn 
 
 ✔️ Xong khi: upload rồi mở được ảnh bằng link; không có quyền thì **401/403**.
 
-### Bước 5 — Phần còn lại
+### ✅ Bước 5 — Phần còn lại *(đã xong)*
+Thêm: `GET/POST/DELETE /snaps`, `PUT/DELETE /push-subscriptions`, `GET /bootstrap`.
+`PUT /members/me/avatar` nhận `{path}` của ảnh đã tải lên bằng `POST /photos`. Tim chỉ có cho `memory` và `entry`.
+Sửa/xoá dòng của người kia → **404**.
+
 | API | Mô tả |
 |---|---|
 | `GET /members` · `PATCH /members/me` `{name}` · `PUT /members/me/avatar` | Hai người, tên, ảnh đại diện |

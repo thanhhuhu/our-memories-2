@@ -49,4 +49,19 @@ export class UsersService {
     }
     return withoutHash(row);
   }
+
+  /** False when the current password is wrong. */
+  async changePassword(
+    user: AuthUser,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<boolean> {
+    if (!(await this.verify(user.email, currentPassword))) return false;
+    const passwordHash = await this.hasher.hash(newPassword);
+    await this.db
+      .update(users)
+      .set({ passwordHash })
+      .where(eq(users.id, user.id));
+    return true;
+  }
 }

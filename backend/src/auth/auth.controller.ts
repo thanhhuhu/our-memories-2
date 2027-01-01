@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -16,6 +17,11 @@ import { UsersService } from './users.service.js';
 const loginSchema = z.object({
   email: z.string().min(1),
   password: z.string().min(1),
+});
+
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(200),
 });
 
 @Controller('auth')
@@ -40,6 +46,23 @@ export class AuthController {
       method: 'password',
     });
     return { accessToken, user };
+  }
+
+  /** POST /auth/password — a wrong current password is a 400: the token itself is still fine. */
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: passwordSchema }) body: z.infer<typeof passwordSchema>,
+  ) {
+    const changed = await this.users.changePassword(
+      user,
+      body.currentPassword,
+      body.newPassword,
+    );
+    if (!changed) throw new BadRequestException('Wrong current password');
   }
 
   /** GET /auth/me — who is signed in. */
