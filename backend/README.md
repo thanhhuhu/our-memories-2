@@ -3,7 +3,7 @@
 Backend riêng cho web **Our Memories**, để thay dần Supabase.
 **NestJS 12** (TypeScript) + **Drizzle ORM** + **PostgreSQL** (chạy bằng Docker).
 
-> Bước 1–5 (khung dự án, đăng nhập, toàn bộ API) đã xong. Còn lại từ bước 6: nối frontend, realtime, lên VPS.
+> Bước 1–6 (khung dự án, đăng nhập, toàn bộ API, nối frontend) đã xong. Còn lại từ bước 7: realtime, lên VPS.
 
 ---
 
@@ -129,7 +129,9 @@ Sửa/xoá dòng của người kia → **404**.
 
 Mẹo: một endpoint `GET /bootstrap` trả về tất cả dữ liệu một lần — frontend mở app chỉ cần 1 request.
 
-### Bước 6 — Nối frontend
+### ✅ Bước 6 — Nối frontend *(đã xong)*
+Cách bật: xem mục 8 trong `README.md` ở thư mục gốc.
+
 Thêm "công tắc" ở frontend (`EXPO_PUBLIC_BACKEND=supabase|api`, `EXPO_PUBLIC_API_URL=http://localhost:3000`),
 viết bản `store` gọi API của bạn. Nhớ bật **CORS** cho `CORS_ORIGINS` trong `main.ts` (`app.enableCors(...)`).
 *(Bước này đụng nhiều vào frontend — có thể nhờ Claude làm phần frontend, bạn tập trung vào backend.)*

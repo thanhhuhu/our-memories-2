@@ -3,8 +3,8 @@
 Web app lưu kỷ niệm của hai người, dùng chung trên Android (Chrome) và iPhone (Safari).
 Làm bằng Expo + React Native Web + TypeScript, dữ liệu lưu trên **Supabase**, deploy lên **Vercel**.
 
-> 🛠️ **Backend tự làm:** thư mục [`backend/`](backend/README.md) (NestJS + Drizzle + PostgreSQL) — đang tập để thay dần Supabase.
-> Hướng dẫn chạy và lộ trình từng bước nằm trong `backend/README.md`. Web hiện vẫn chạy với Supabase như bình thường.
+> 🛠️ **Backend tự làm:** thư mục [`backend/`](backend/README.md) (NestJS + Drizzle + PostgreSQL) — để thay dần Supabase.
+> Hướng dẫn chạy và lộ trình từng bước nằm trong `backend/README.md`. Mặc định web vẫn dùng Supabase; cách đổi sang backend này ở [mục 8](#8-dùng-backend-tự-làm-thay-cho-supabase).
 
 
 ---
@@ -157,6 +157,27 @@ Cài đặt (làm 1 lần):
 
 > Thông báo chỉ có trên bản web đã deploy (không có khi chạy `npx expo start`). Bản app iOS/Android build bằng EAS cần cách khác (expo-notifications).
 
+## 8. Dùng backend tự làm thay cho Supabase
+
+Bật backend trước (xem `backend/README.md`), rồi thêm vào `.env` ở thư mục gốc:
+
+```
+EXPO_PUBLIC_BACKEND=api
+EXPO_PUBLIC_API_URL=http://localhost:3000
+```
+
+Chạy lại bằng `npx expo start --web --clear`, đăng nhập bằng tài khoản tạo từ `npm run user:create`.
+
+| Biến | Giá trị |
+|---|---|
+| `EXPO_PUBLIC_BACKEND` | `api` = backend tự làm · `supabase` hoặc bỏ trống = Supabase như cũ |
+| `EXPO_PUBLIC_API_URL` | Địa chỉ backend (mặc định `http://localhost:3000`) |
+
+- **Quay lại Supabase:** xoá dòng `EXPO_PUBLIC_BACKEND` (hoặc đặt `supabase`) rồi chạy lại với `--clear`. Không cần sửa gì khác.
+- **Hai bên có dữ liệu riêng:** đổi qua lại không tự chép dữ liệu hay ảnh.
+- Địa chỉ của web phải có trong `CORS_ORIGINS` ở `backend/.env`.
+- Chưa có với backend tự làm: cập nhật tức thì (hiện tự tải lại khoảng 30 giây một lần và khi mở lại app), gửi thông báo đẩy, quên mật khẩu qua email.
+
 ## Cấu trúc
 
 ```
@@ -176,9 +197,12 @@ src/
     new-chapter.tsx     Thêm giai đoạn
     snap.tsx, snaps.tsx Chụp snap + caption, xem tất cả snap
   components/           UI dùng chung, màn hình đăng nhập, ô chọn ngày
-  data/store.tsx        dữ liệu: Supabase (cloud) hoặc trình duyệt (demo)
-  lib/supabase.ts       kết nối Supabase, link ảnh riêng tư
+  data/store.tsx        dữ liệu cho mọi màn hình (từ server hoặc trình duyệt ở chế độ demo)
+  data/remote/          hai server dùng chung một khuôn: supabase.ts và api.ts (backend tự làm)
+  lib/supabase.ts       kết nối Supabase
+  lib/api.ts            kết nối backend tự làm (token, lỗi)
   lib/photos.ts         chọn ảnh, nén, upload
+  lib/photo-storage.ts  nơi lưu ảnh và link ảnh riêng tư của từng server
 api/                    hàm server trên Vercel: gửi thông báo (push.js), nhắc hằng ngày (daily.js)
 supabase/schema.sql     bảng + bảo mật + kho ảnh
 supabase/migrations/    các bản cập nhật database (chạy theo thứ tự số)
