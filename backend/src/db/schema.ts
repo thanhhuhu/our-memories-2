@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   date,
   index,
   pgTable,
@@ -197,8 +198,40 @@ export const bucketComments = pgTable('bucket_comments', {
   createdAt: createdAt(),
 });
 
+// ---------- Snaps ----------
+export const snaps = pgTable(
+  'snaps',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    photoPath: text('photo_path').notNull(),
+    caption: text('caption').notNull().default(''),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('snaps_created_idx').on(t.createdAt.desc()),
+    check('snaps_caption_check', sql`char_length(${t.caption}) <= 120`),
+  ],
+);
+
+// One row per phone/browser that turned notifications on.
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  endpoint: text('endpoint').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  userAgent: text('user_agent'),
+  createdAt: createdAt(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
 export type Memory = typeof memories.$inferSelect;
 export type JournalEntry = typeof journalEntries.$inferSelect;
 export type BucketItem = typeof bucketItems.$inferSelect;
+export type Snap = typeof snaps.$inferSelect;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
