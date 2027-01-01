@@ -3,7 +3,7 @@
 Backend riêng cho web **Our Memories**, để thay dần Supabase.
 **NestJS 12** (TypeScript) + **Drizzle ORM** + **PostgreSQL** (chạy bằng Docker).
 
-> Bước 1–6 (khung dự án, đăng nhập, toàn bộ API, nối frontend) đã xong. Còn lại từ bước 7: realtime, lên VPS.
+> Bước 1–7 (khung dự án, đăng nhập, toàn bộ API, nối frontend, realtime, thông báo, quên mật khẩu) đã xong. Còn lại: lên VPS.
 
 ---
 
@@ -68,6 +68,13 @@ NestJS + Drizzle + PostgreSQL, 12 bảng trong `src/db/schema.ts`, `GET /health`
 
 ### ✅ Bước 2 — Đăng nhập (JWT) *(đã xong)*
 Code ở `src/auth/`. Thêm `POST /auth/password` `{currentPassword, newPassword}` để đổi mật khẩu.
+Đổi mật khẩu sẽ đăng xuất mọi thiết bị khác (cột `users.token_version`), máy đang dùng nhận token mới.
+
+**Quên mật khẩu:** `POST /auth/forgot-password` `{email}` gửi link (dùng một lần, hết hạn sau 30 phút),
+`POST /auth/reset-password` `{token, newPassword}` đặt mật khẩu mới.
+- Gửi email cần `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` trong `.env`. `APP_URL` là địa chỉ web.
+- Chưa có SMTP: khi chạy trên máy mình, link hiện trong cửa sổ đang chạy API. Trên server thật thì không hiện.
+- Cách khác, không cần email: `npm run user:password -- email@x.com matkhaumoi`.
 
 Chỉ 2 tài khoản, không cho tự đăng ký.
 
@@ -136,9 +143,16 @@ Thêm "công tắc" ở frontend (`EXPO_PUBLIC_BACKEND=supabase|api`, `EXPO_PUBL
 viết bản `store` gọi API của bạn. Nhớ bật **CORS** cho `CORS_ORIGINS` trong `main.ts` (`app.enableCors(...)`).
 *(Bước này đụng nhiều vào frontend — có thể nhờ Claude làm phần frontend, bạn tập trung vào backend.)*
 
-### Bước 7 — Realtime
-Gateway **Socket.IO** (`@nestjs/websockets`): sau mỗi thay đổi, phát sự kiện `changed` `{ table }`
-tới người còn lại; frontend nghe và tải lại phần đó. Xác thực socket bằng JWT.
+### ✅ Bước 7 — Realtime và thông báo đẩy *(đã xong)*
+Sau mỗi thay đổi, service gọi `ChangesService.publish()` (`src/changes/`), rồi hai nơi nhận:
+
+- **Realtime** (`src/realtime/`): Socket.IO phát `changed` `{resource, op, row}` tới mọi thiết bị đã đăng nhập, kể cả
+  thiết bị khác của người gửi. Token gửi trong `auth.token`, kiểm tra giống như HTTP.
+- **Thông báo** (`src/push/`): gửi cho người còn lại, cùng nội dung với bản Supabase (`api/push.js`). `POST /push/test` gửi thử
+  tới máy của mình. 8 giờ sáng giờ Việt Nam nhắc ngày kỷ niệm (cần `COUPLE_START_DATE`).
+
+Cần `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` trong `.env`; thiếu khoá thì thông báo tắt, API vẫn chạy.
+Tạo khoá: `npx web-push generate-vapid-keys`. **Khi chạy thật phải dùng lại cặp khoá trên Vercel**, nếu không các điện thoại phải bật lại thông báo.
 
 ### Bước 8 — Test
 Unit test cho service (mock DB như `health.controller.spec.ts`), e2e cho các luồng chính:

@@ -176,7 +176,9 @@ Chạy lại bằng `npx expo start --web --clear`, đăng nhập bằng tài kh
 - **Quay lại Supabase:** xoá dòng `EXPO_PUBLIC_BACKEND` (hoặc đặt `supabase`) rồi chạy lại với `--clear`. Không cần sửa gì khác.
 - **Hai bên có dữ liệu riêng:** đổi qua lại không tự chép dữ liệu hay ảnh.
 - Địa chỉ của web phải có trong `CORS_ORIGINS` ở `backend/.env`.
-- Chưa có với backend tự làm: cập nhật tức thì (hiện tự tải lại khoảng 30 giây một lần và khi mở lại app), gửi thông báo đẩy, quên mật khẩu qua email.
+- **Cập nhật tức thì:** thay đổi của người kia hiện ngay. Khi mất kết nối, app tự nối lại và tải bù (trong lúc đó tải lại khoảng 30 giây một lần).
+- **Thông báo đẩy:** cần cặp khoá VAPID, trong đó `EXPO_PUBLIC_VAPID_PUBLIC_KEY` ở `.env` thư mục gốc phải giống `VAPID_PUBLIC_KEY` ở `backend/.env`. Khi chạy thật, hãy dùng lại đúng cặp khoá đang có trên Vercel, nếu không mỗi điện thoại phải bật lại thông báo.
+- **Quên mật khẩu:** cần khai báo SMTP trong `backend/.env` để gửi email. Xem `backend/README.md`.
 
 ## Cấu trúc
 
@@ -201,6 +203,7 @@ src/
   data/remote/          hai server dùng chung một khuôn: supabase.ts và api.ts (backend tự làm)
   lib/supabase.ts       kết nối Supabase
   lib/api.ts            kết nối backend tự làm (token, lỗi)
+  lib/live.ts           kết nối tức thì với backend tự làm (Socket.IO)
   lib/photos.ts         chọn ảnh, nén, upload
   lib/photo-storage.ts  nơi lưu ảnh và link ảnh riêng tư của từng server
 api/                    hàm server trên Vercel: gửi thông báo (push.js), nhắc hằng ngày (daily.js)
