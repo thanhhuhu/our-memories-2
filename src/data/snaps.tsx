@@ -1,13 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { deletePhotos, uploadPhoto } from '@/lib/photos';
-import { supabase } from '@/lib/supabase';
+import { onReturn, pollWhileVisible } from '@/lib/visibility';
 
+import { remote } from './remote';
 import { useMemories } from './store';
+import type { Snap } from './types';
 
-/** A quick photo + caption sent straight to your partner (like Locket). */
-export type Snap = { id: string; userId: string; photo: string; caption: string; createdAt: string };
+export type { Snap };
 
 type SnapStore = {
   snaps: Snap[];
@@ -19,10 +20,7 @@ type SnapStore = {
 
 const Ctx = createContext<SnapStore | null>(null);
 const LOCAL_KEY = 'our-memories/snaps/v1';
-const MAX_SNAPS = 300;
 
-type Row = { id: string; user_id: string; photo_path: string; caption: string; created_at: string };
-const toSnap = (r: Row): Snap => ({ id: r.id, userId: r.user_id, photo: r.photo_path, caption: r.caption ?? '', createdAt: r.created_at });
 const newestFirst = (a: Snap, b: Snap) => b.createdAt.localeCompare(a.createdAt);
 
 export function SnapsProvider({ children }: { children: ReactNode }) {
@@ -30,37 +28,40 @@ export function SnapsProvider({ children }: { children: ReactNode }) {
   const [snaps, setSnaps] = useState<Snap[]>([]);
   const [available, setAvailable] = useState(true);
   const userId = session?.user.id;
+  /** Goes up when we start and finish a change: a list asked for before that is out of date. */
+  const changes = useRef(0);
 
   const load = useCallback(async () => {
-    if (!supabase) return;
-    const { data, error } = await supabase.from('snaps').select('*').order('created_at', { ascending: false }).limit(MAX_SNAPS);
-    if (error) {
-      setAvailable(false);
-      return;
+    if (!remote) return;
+    const before = changes.current;
+    let list: Snap[] | null;
+    try {
+      list = await remote.loadSnaps();
+    } catch {
+      return; // no connection: keep what we have
     }
-    setAvailable(true);
-    setSnaps((data as Row[]).map(toSnap));
+    if (remote.pollMs && changes.current !== before) return; // the next reload brings it
+    setAvailable(!!list);
+    if (list) setSnaps(list);
   }, []);
 
   // Cloud: load, then follow changes live.
   useEffect(() => {
-    if (!supabase || !userId) return;
-    const client = supabase;
+    if (!remote || !userId) return;
+    const { pollMs } = remote;
     load();
-    const channel = client
-      .channel('snaps')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'snaps' }, (payload) => {
-        if (payload.eventType === 'DELETE') {
-          const id = (payload.old as { id: string }).id;
-          setSnaps((prev) => prev.filter((s) => s.id !== id));
-        } else {
-          const s = toSnap(payload.new as Row);
-          setSnaps((prev) => [s, ...prev.filter((x) => x.id !== s.id)].sort(newestFirst));
-        }
-      })
-      .subscribe();
+    const stopWatching = remote.watchSnaps(
+      (snap) => setSnaps((prev) => [snap, ...prev.filter((x) => x.id !== snap.id)].sort(newestFirst)),
+      (id) => setSnaps((prev) => prev.filter((x) => x.id !== id)),
+    );
+    // No live connection: look again from time to time, and when the app comes back.
+    const stopPolling = pollMs ? pollWhileVisible(pollMs, load) : undefined;
+    const stopListening = pollMs ? onReturn(load) : undefined;
     return () => {
-      client.removeChannel(channel);
+      changes.current += 1; // an answer still on its way belongs to the old account
+      stopWatching();
+      stopPolling?.();
+      stopListening?.();
       setSnaps([]); // signed out / switched account
     };
   }, [userId, load]);
@@ -79,7 +80,7 @@ export function SnapsProvider({ children }: { children: ReactNode }) {
 
   const sendSnap = async (uri: string, caption: string) => {
     const text = caption.trim().slice(0, 120);
-    if (!supabase) {
+    if (!remote) {
       const s: Snap = { id: `s${Date.now()}`, userId: me, photo: uri, caption: text, createdAt: new Date().toISOString() };
       setSnaps((prev) => {
         const next = [s, ...prev];
@@ -89,12 +90,14 @@ export function SnapsProvider({ children }: { children: ReactNode }) {
       return s;
     }
     const path = await uploadPhoto(uri, `snaps/${me}`);
-    const { data, error } = await supabase.from('snaps').insert({ photo_path: path, caption: text }).select().single();
-    if (error) {
+    let s: Snap;
+    try {
+      s = await remote.addSnap(path, text);
+    } catch (e) {
       await deletePhotos([path]).catch(() => {});
-      throw error;
+      throw e;
     }
-    const s = toSnap(data as Row);
+    changes.current += 1;
     setSnaps((prev) => [s, ...prev.filter((x) => x.id !== s.id)]);
     return s;
   };
@@ -103,14 +106,18 @@ export function SnapsProvider({ children }: { children: ReactNode }) {
     const snap = snaps.find((s) => s.id === id);
     setSnaps((prev) => {
       const next = prev.filter((s) => s.id !== id);
-      if (!supabase) saveLocal(next);
+      if (!remote) saveLocal(next);
       return next;
     });
-    if (!supabase) return;
-    const { error } = await supabase.from('snaps').delete().eq('id', id);
-    if (error) {
-      if (snap) setSnaps((prev) => [snap, ...prev].sort(newestFirst));
-      throw error;
+    if (!remote) return;
+    changes.current += 1;
+    try {
+      await remote.deleteSnap(id);
+    } catch (e) {
+      if (snap) setSnaps((prev) => [snap, ...prev.filter((x) => x.id !== id)].sort(newestFirst));
+      throw e;
+    } finally {
+      changes.current += 1;
     }
     if (snap) await deletePhotos([snap.photo]).catch(() => {});
   };

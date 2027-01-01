@@ -17,7 +17,7 @@ import { formatDate, memoriesLabel } from '@/utils/date';
 import { errorMessage } from '@/utils/errors';
 
 export default function UsScreen() {
-  const { mode, session, me: myId, chapters, memories, entries, bucket, people, signOut, changePassword, setMyName, setMyAvatar, error, missing } = useMemories();
+  const { mode, backend, session, me: myId, chapters, memories, entries, bucket, people, signOut, changePassword, setMyName, setMyAvatar, error, missing } = useMemories();
   const [thumbs, setThumbs] = useState<string | null>(null);
 
   const optimizePhotos = async () => {
@@ -91,7 +91,7 @@ export default function UsScreen() {
             color={colors.accent}
           />
           <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="bodyBold">{mode === 'cloud' ? 'Synced with Supabase' : 'Local demo mode'}</AppText>
+            <AppText variant="bodyBold">{backend ? `Synced with ${backend.name}` : 'Local demo mode'}</AppText>
             <AppText variant="caption" color={colors.textSecondary}>
               {mode === 'cloud'
                 ? `Signed in as ${session?.user.email ?? ''}`
@@ -149,7 +149,7 @@ export default function UsScreen() {
           </AppText>
         ) : null}
 
-        {mode === 'cloud' && (
+        {backend?.optimizesPhotos && (
           <Card style={[styles.row, { alignItems: 'flex-start' }]}>
             <Ionicons name="flash-outline" size={22} color={colors.accent} />
             <View style={{ flex: 1, gap: 8 }}>

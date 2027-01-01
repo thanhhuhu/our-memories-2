@@ -11,9 +11,9 @@ import { formatDate } from '@/utils/date';
 
 import { AppText, Button, CoupleAvatars } from './ui';
 
-/** 01 · Unlock — sign in with one of your two Supabase accounts. */
+/** 01 · Unlock — sign in with one of your two accounts. */
 export function LoginScreen() {
-  const { signIn, sendPasswordReset } = useMemories();
+  const { signIn, sendPasswordReset, backend } = useMemories();
   const [info, setInfo] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -105,11 +105,13 @@ export function LoginScreen() {
             ) : (
               <Button label="Unlock" onPress={submit} disabled={!email || !password} />
             )}
-            <Pressable onPress={forgot} disabled={busy} style={styles.link} accessibilityRole="button">
-              <AppText variant="caption" color={colors.accent}>
-                Forgot password?
-              </AppText>
-            </Pressable>
+            {backend?.passwordReset !== false && (
+              <Pressable onPress={forgot} disabled={busy} style={styles.link} accessibilityRole="button">
+                <AppText variant="caption" color={colors.accent}>
+                  Forgot password?
+                </AppText>
+              </Pressable>
+            )}
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -141,7 +143,11 @@ export function NewPasswordScreen() {
 }
 
 /** Two password fields + save button. Used on the reset screen and in the Us tab. */
-export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (pw: string) => Promise<string | null>; label?: string }) {
+export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (pw: string, current?: string) => Promise<string | null>; label?: string }) {
+  const { backend } = useMemories();
+  const askCurrent = !!backend?.asksCurrentPassword;
+  const min = backend?.minPassword ?? 6;
+  const [current, setCurrent] = useState('');
   const [pw, setPw] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
@@ -149,13 +155,14 @@ export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (p
 
   const save = async () => {
     setMsg(null);
-    if (pw.length < 6) return setMsg({ text: 'Use at least 6 characters', ok: false });
+    if (pw.length < min) return setMsg({ text: `Use at least ${min} characters`, ok: false });
     if (pw !== again) return setMsg({ text: 'The two passwords don’t match', ok: false });
     setBusy(true);
-    const err = await onSave(pw);
+    const err = await onSave(pw, askCurrent ? current : undefined);
     setBusy(false);
     if (err) setMsg({ text: err, ok: false });
     else {
+      setCurrent('');
       setPw('');
       setAgain('');
       setMsg({ text: 'Password updated ✨', ok: true });
@@ -165,8 +172,9 @@ export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (p
   return (
     <View style={styles.form}>
       {[
-        { value: pw, set: setPw, placeholder: 'New password' },
-        { value: again, set: setAgain, placeholder: 'Repeat new password' },
+        ...(askCurrent ? [{ value: current, set: setCurrent, placeholder: 'Current password', autoComplete: 'current-password' as const }] : []),
+        { value: pw, set: setPw, placeholder: 'New password', autoComplete: 'new-password' as const },
+        { value: again, set: setAgain, placeholder: 'Repeat new password', autoComplete: 'new-password' as const },
       ].map((f) => (
         <View key={f.placeholder} style={styles.field}>
           <Ionicons name="lock-closed-outline" size={20} color={colors.accent} />
@@ -176,7 +184,7 @@ export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (p
             placeholder={f.placeholder}
             placeholderTextColor={colors.textSecondary}
             secureTextEntry
-            autoComplete="new-password"
+            autoComplete={f.autoComplete}
             style={styles.input}
           />
         </View>
@@ -186,7 +194,7 @@ export function PasswordForm({ onSave, label = 'Change password' }: { onSave: (p
           {msg.text}
         </AppText>
       ) : null}
-      {busy ? <ActivityIndicator color={colors.accent} style={{ height: 54 }} /> : <Button label={label} variant="secondary" onPress={save} disabled={!pw || !again} />}
+      {busy ? <ActivityIndicator color={colors.accent} style={{ height: 54 }} /> : <Button label={label} variant="secondary" onPress={save} disabled={!pw || !again || (askCurrent && !current)} />}
     </View>
   );
 }
