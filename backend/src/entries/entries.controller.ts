@@ -6,6 +6,8 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
+  Post,
   Put,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -14,7 +16,10 @@ import { day, patchOf } from '../common/validation.js';
 import { photoPaths } from '../photos/photo-path.js';
 import { EntriesService } from './entries.service.js';
 
-const entrySchema = patchOf(z.object({ body: z.string(), photos: photoPaths }));
+const content = z.object({ body: z.string(), photos: photoPaths });
+const entrySchema = patchOf(content);
+const createSchema = content.partial().extend({ date: day });
+const updateSchema = patchOf(content.extend({ date: day }));
 
 /** The diary: one entry per person per day. Both can read, only the owner can write. */
 @Controller('entries')
@@ -24,6 +29,23 @@ export class EntriesController {
   @Get()
   list() {
     return this.entries.list();
+  }
+
+  @Post()
+  create(
+    @CurrentUser('id') userId: string,
+    @Body({ schema: createSchema }) body: z.infer<typeof createSchema>,
+  ) {
+    return this.entries.create(userId, body);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: updateSchema }) body: z.infer<typeof updateSchema>,
+  ) {
+    return this.entries.update(userId, id, body);
   }
 
   @Put(':date')

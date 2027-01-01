@@ -113,6 +113,23 @@ describe('Diary, comments, hearts, wishes, snaps (e2e)', () => {
     await t.a.call('put', '/entries/2024-01-03').send({}).expect(400);
   });
 
+  it('diary: creating never overwrites, and an entry can move to a free day', async () => {
+    const create = (date: string, body: string) =>
+      t.a.call('post', '/entries').send({ date, body });
+    await create('2024-01-02', 'Overwrite').expect(409);
+    const e = (await create('2024-02-01', 'New').expect(201)).body;
+    expect(e).toMatchObject({ userId: t.a.id, body: 'New', photos: [] });
+    const edit = (who: typeof t.a, patch: object) =>
+      who.call('patch', `/entries/${e.id}`).send(patch);
+    await edit(t.b, { body: 'Hacked' }).expect(404);
+    await edit(t.a, { date: '2024-01-02' }).expect(409);
+    await edit(t.a, {}).expect(400);
+    expect(
+      (await edit(t.a, { date: '2024-02-02' }).expect(200)).body,
+    ).toMatchObject({ id: e.id, date: '2024-02-02', body: 'New' });
+    await t.a.call('delete', `/entries/${e.id}`).expect(204);
+  });
+
   it('comments: on all three kinds, and you delete only your own', async () => {
     for (const [kind, targetId] of [
       ['memory', memoryId],

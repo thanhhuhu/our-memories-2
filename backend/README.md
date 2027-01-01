@@ -120,7 +120,7 @@ Sửa/xoá dòng của người kia → **404**.
 | API | Mô tả |
 |---|---|
 | `GET /members` · `PATCH /members/me` `{name}` · `PUT /members/me/avatar` | Hai người, tên, ảnh đại diện |
-| `GET /entries` · `PUT /entries/:date` · `DELETE /entries/:id` | Nhật ký (1 bài/người/ngày; chỉ sửa/xoá bài của mình) |
+| `GET /entries` · `POST /entries` · `PATCH /entries/:id` · `PUT /entries/:date` · `DELETE /entries/:id` | Nhật ký (1 bài/người/ngày; chỉ sửa/xoá bài của mình) |
 | `GET /comments` · `POST /comments` `{kind, targetId, body}` · `DELETE /comments/:id` | Bình luận cho `memory` / `entry` / `wish` (chỉ xoá của mình) |
 | `PUT /hearts/:kind/:targetId` · `DELETE /hearts/:kind/:targetId` | Thả / bỏ tim |
 | `GET /bucket` · `POST /bucket` · `PATCH /bucket/:id` · `DELETE /bucket/:id` | Wishes |
