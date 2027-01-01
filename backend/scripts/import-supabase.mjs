@@ -147,7 +147,8 @@ if (options['no-photos']) process.exit();
 const BUCKET = 'photos';
 const root = resolve(options.uploads ?? (process.env.UPLOADS_DIR || 'uploads'));
 const base = new URL(need('SUPABASE_URL')).origin;
-const key = need('SUPABASE_SERVICE_ROLE_KEY');
+// Supabase calls the new keys "secret key", so that name works too.
+const key = need(process.env.SUPABASE_SECRET_KEY?.trim() ? 'SUPABASE_SECRET_KEY' : 'SUPABASE_SERVICE_ROLE_KEY');
 // New keys (sb_secret_…) go only in `apikey`; the older JWT keys also in Authorization.
 const headers = key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
 // The same rule as src/photos/photo-path.ts: the API can't serve anything else.

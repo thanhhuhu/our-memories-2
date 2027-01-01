@@ -2,6 +2,8 @@
 
 API, PostgreSQL và HTTPS chạy bằng Docker trên một VPS. Web vẫn ở Vercel, cùng địa chỉ như hiện nay, nên hai điện thoại không phải cài lại app.
 
+Chưa có VPS mà muốn thử trên điện thoại: xem [TRIAL.md](TRIAL.md).
+
 ## 1. Cần có
 
 - Một VPS Ubuntu, RAM từ 2 GB (lúc build cần nhiều nhất), đã cài [Docker Engine](https://docs.docker.com/engine/install/ubuntu/).
@@ -11,6 +13,8 @@ API, PostgreSQL và HTTPS chạy bằng Docker trên một VPS. Web vẫn ở Ve
 |---|---|---|
 | Cách hoạt động | Mở cổng 80 và 443, Caddy tự lấy chứng chỉ HTTPS | Cloudflare Tunnel, không mở cổng nào |
 | Cần làm | Trỏ bản ghi DNS `api.<tên-miền>` về IP của VPS. Nếu DNS ở Cloudflare, để **DNS only** (đám mây xám) | Tạo tunnel trong Cloudflare, trỏ hostname tới `http://api:3000`, lấy token |
+
+Máy ARM (ví dụ Oracle Cloud Ampere) cũng được: mọi image và thư viện đều có bản arm64. Chưa chạy thử trên máy ARM thật.
 
 Tường lửa của VPS: chỉ mở SSH, và thêm 80, 443 nếu dùng `caddy`. Không mở 5432.
 
