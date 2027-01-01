@@ -341,7 +341,13 @@ describe('Diary, comments, hearts, wishes, snaps (e2e)', () => {
       t.b.call('post', '/auth/password').send({ currentPassword, newPassword });
     await change('wrong', next).expect(400);
     await change(old, 'short').expect(400);
-    await change(old, next).expect(204);
+    const { body } = await change(old, next).expect(200);
+    // Other devices have to sign in again; this one goes on with its new token.
+    await t.b.call('get', '/auth/me').expect(401);
+    await t
+      .anon('get', '/auth/me')
+      .set('Authorization', `Bearer ${body.accessToken}`)
+      .expect(200);
     const [row] = await t.db.select().from(users).where(eq(users.id, t.b.id));
     expect(await hasher.verify(next, row.passwordHash)).toBe(true);
     expect(await hasher.verify(old, row.passwordHash)).toBe(false);

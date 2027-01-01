@@ -37,15 +37,19 @@ export class MemoriesController {
 
   @Patch(':id')
   update(
+    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: updateMemorySchema }) body: UpdateMemory,
   ) {
-    return this.memories.update(id, body);
+    return this.memories.update(userId, id, body);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.memories.remove(id);
+  remove(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.memories.remove(userId, id);
   }
 }

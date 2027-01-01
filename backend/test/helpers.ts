@@ -5,21 +5,24 @@ import {
 } from '@nestjs/common';
 import { TokenService } from '@nestjs/authentication';
 import { getDrizzleToken } from '@nestjs/drizzle';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { UsersService } from '../src/auth/users.service.js';
 import { bucketItems, chapters, users } from '../src/db/schema.js';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 /** The real app on the local database, with two temporary people. `close()` removes only what they made. */
-export async function startApp() {
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+export async function startApp(
+  customize: (builder: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
+) {
+  const moduleRef = await customize(
+    Test.createTestingModule({ imports: [AppModule] }),
+  ).compile();
   const app: INestApplication<App> = moduleRef.createNestApplication();
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   await app.init();
@@ -48,7 +51,7 @@ export async function startApp() {
       request(app.getHttpServer())
         [method](url)
         .set('Authorization', `Bearer ${accessToken}`);
-    return { id, call };
+    return { id, call, token: accessToken };
   };
 
   return {
@@ -58,6 +61,8 @@ export async function startApp() {
       request(app.getHttpServer())[method](url),
     a: await person(ids[0]),
     b: await person(ids[1]),
+    revokeTokens: (id: string) =>
+      app.get(UsersService, { strict: false }).setPasswordHash(id, 'x'),
     async close() {
       // Shared rows survive their author (created_by becomes null), so delete them first.
       await db.delete(chapters).where(inArray(chapters.createdBy, ids));

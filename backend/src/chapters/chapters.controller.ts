@@ -37,15 +37,19 @@ export class ChaptersController {
 
   @Patch(':id')
   update(
+    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: updateChapterSchema }) body: UpdateChapter,
   ) {
-    return this.chapters.update(id, body);
+    return this.chapters.update(userId, id, body);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.chapters.remove(id);
+  remove(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.chapters.remove(userId, id);
   }
 }

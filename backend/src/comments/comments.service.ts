@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { ChangesService } from '../changes/changes.service.js';
 import { orIfMissingParent } from '../common/db.js';
 import { bucketComments, comments, entryComments } from '../db/schema.js';
 
@@ -22,10 +23,15 @@ const toComment = (
   createdAt,
 });
 
+export type Comment = ReturnType<typeof toComment>;
+
 /** Three tables (memories, diary, wishes) seen as one list. */
 @Injectable()
 export class CommentsService {
-  constructor(@InjectDrizzle() private readonly db: NodePgDatabase) {}
+  constructor(
+    @InjectDrizzle() private readonly db: NodePgDatabase,
+    private readonly changes: ChangesService,
+  ) {}
 
   /** Oldest first. */
   async list() {
@@ -66,17 +72,41 @@ export class CommentsService {
               .returning(),
       new NotFoundException(`This ${kind} does not exist`),
     );
-    return toComment(kind, targetId, row);
+    const comment = toComment(kind, targetId, row);
+    this.changes.publish({
+      resource: 'comment',
+      op: 'create',
+      row: comment,
+      actor: userId,
+    });
+    return comment;
   }
 
   /** Ids are unique across the three tables, so look in each. */
   async remove(userId: string, id: string) {
-    for (const table of [comments, entryComments, bucketComments]) {
-      const gone = await this.db
+    for (const [kind, table, target] of [
+      ['memory', comments, comments.memoryId],
+      ['entry', entryComments, entryComments.entryId],
+      ['wish', bucketComments, bucketComments.itemId],
+    ] as const) {
+      const [gone] = await this.db
         .delete(table)
         .where(and(eq(table.id, id), eq(table.userId, userId)))
-        .returning({ id: table.id });
-      if (gone.length > 0) return;
+        .returning({
+          id: table.id,
+          targetId: target,
+          userId: table.userId,
+          body: table.body,
+          createdAt: table.createdAt,
+        });
+      if (!gone) continue;
+      this.changes.publish({
+        resource: 'comment',
+        op: 'delete',
+        row: toComment(kind, gone.targetId, gone),
+        actor: userId,
+      });
+      return;
     }
     throw new NotFoundException('Not found');
   }

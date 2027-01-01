@@ -43,16 +43,20 @@ export class BucketController {
 
   @Patch('bucket/:id')
   update(
+    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: updateItemSchema }) body: UpdateItem,
   ) {
-    return this.bucket.updateItem(id, body);
+    return this.bucket.updateItem(userId, id, body);
   }
 
   @Delete('bucket/:id')
   @HttpCode(204)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.bucket.removeItem(id);
+  remove(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.bucket.removeItem(userId, id);
   }
 
   @Post('bucket/:id/todos')
@@ -66,16 +70,20 @@ export class BucketController {
 
   @Patch('todos/:id')
   updateTodo(
+    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: updateTodoSchema }) body: UpdateTodo,
   ) {
-    return this.bucket.updateTodo(id, body);
+    return this.bucket.updateTodo(userId, id, body);
   }
 
   @Delete('todos/:id')
   @HttpCode(204)
-  removeTodo(@Param('id', ParseUUIDPipe) id: string) {
-    return this.bucket.removeTodo(id);
+  removeTodo(
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.bucket.removeTodo(userId, id);
   }
 
   @Post('bucket/:id/savings')
