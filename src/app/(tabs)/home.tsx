@@ -31,13 +31,13 @@ export default function HomeScreen() {
             </AppText>
             <AppText variant="titleLarge">{couple.names}</AppText>
           </View>
-          <Pressable onPress={() => router.navigate('/us')} accessibilityRole="button" accessibilityLabel="Profile & settings" hitSlop={6}>
-            {people[me] ? (
+          {people[me] ? (
+            <Pressable onPress={() => router.navigate('/us')} accessibilityRole="button" accessibilityLabel="Profile & settings" hitSlop={6}>
               <PersonAvatar person={people[me]} size={44} />
-            ) : (
-              <IconButton icon="person-circle-outline" elevated onPress={() => router.navigate('/us')} />
-            )}
-          </Pressable>
+            </Pressable>
+          ) : (
+            <IconButton icon="person-circle-outline" elevated accessibilityLabel="Profile & settings" onPress={() => router.navigate('/us')} />
+          )}
         </View>
 
         {/* Days together — ticks every second */}
