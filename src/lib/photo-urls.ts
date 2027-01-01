@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-import { PHOTO_BUCKET, supabase } from './supabase';
+import { photoStorage, thumbPathOf } from './photo-storage';
+
+export { thumbPathOf };
 
 /**
  * Links to private photos.
@@ -15,10 +17,9 @@ import { PHOTO_BUCKET, supabase } from './supabase';
  */
 export type PhotoSize = 'thumb' | 'full';
 
-const VALID_SECONDS = 7 * 24 * 3600;
 const REUSE_MS = 6 * 24 * 3600 * 1000;
 const MISSING_MS = 24 * 3600 * 1000; // remember "no thumbnail" for a day
-const STORE_KEY = 'our-memories/photo-urls/v1';
+const STORE_KEY = photoStorage?.linkCacheKey ?? 'our-memories/photo-urls/v1';
 const BATCH = 100;
 
 type Entry = { url: string | null; until: number };
@@ -26,7 +27,6 @@ const cache = new Map<string, Entry>();
 
 export const isDirectUri = (p: string) => /^(https?:|data:|blob:|file:)/.test(p);
 const isGif = (p: string) => /\.gif$/i.test(p);
-export const thumbPathOf = (path: string) => path.replace(/(\.[a-z0-9]+)?$/i, '.thumb.jpg');
 
 // ---------- persistence ----------
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -101,11 +101,9 @@ async function flush() {
   const paths = [...batch.keys()];
   for (let i = 0; i < paths.length; i += BATCH) {
     const chunk = paths.slice(i, i + BATCH);
-    let results: { path: string | null; signedUrl: string | null; error: string | null }[] = [];
+    let links: (string | null)[];
     try {
-      const { data, error } = await supabase!.storage.from(PHOTO_BUCKET).createSignedUrls(chunk, VALID_SECONDS);
-      if (error) throw error;
-      results = (data ?? []) as typeof results;
+      links = await photoStorage!.links(chunk);
     } catch {
       // Network error: don't remember anything, just answer "no link" for now.
       chunk.forEach((p) => batch.get(p)?.forEach((r) => r(null)));
@@ -113,8 +111,7 @@ async function flush() {
     }
     const now = Date.now();
     chunk.forEach((p, j) => {
-      const item = results.find((x) => x.path === p) ?? results[j];
-      const url = item && !item.error && item.signedUrl ? item.signedUrl : null;
+      const url = links[j];
       cache.set(p, { url, until: now + (url ? REUSE_MS : MISSING_MS) });
       batch.get(p)?.forEach((r) => r(url));
     });
@@ -138,7 +135,7 @@ function resolveObject(storagePath: string): Promise<string | null> {
 export function cachedPhotoUrl(path: string, size: PhotoSize = 'thumb'): string | null | undefined {
   if (isDirectUri(path)) return path;
   if (isGif(path)) size = 'full'; // GIFs have no thumbnail
-  if (!supabase) return null;
+  if (!photoStorage) return null;
   const now = Date.now();
   if (size === 'thumb') {
     const t = cache.get(thumbPathOf(path));
@@ -157,7 +154,7 @@ export function cachedPhotoUrl(path: string, size: PhotoSize = 'thumb'): string 
 export async function getPhotoUrl(path: string, size: PhotoSize = 'full'): Promise<string | null> {
   if (isDirectUri(path)) return path;
   if (isGif(path)) size = 'full'; // GIFs have no thumbnail
-  if (!supabase) return null;
+  if (!photoStorage) return null;
   if (size === 'thumb') {
     const thumb = await resolveObject(thumbPathOf(path));
     if (thumb) return thumb;

@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card } from '@/components/ui';
 import { colors } from '@/constants/theme';
-import { disablePush, enablePush, getPushState, sendTestPush, type PushState } from '@/lib/push';
+import { disablePush, enablePush, getPushState, pushSends, sendTestPush, type PushState } from '@/lib/push';
 import { notify } from '@/utils/confirm';
 import { errorMessage } from '@/utils/errors';
 
@@ -15,6 +15,8 @@ const HINT: Record<PushState, string> = {
   off: 'Get a ping when your partner sends a snap, writes in the diary, adds a memory, leaves a note or a heart — and a reminder before your anniversary.',
   on: 'This device gets notifications. Turn them on on each phone you use.',
 };
+
+const NOT_SENDING = 'Your own server can’t send notifications yet. You can already turn them on, so this device is ready when it can.';
 
 /** Us screen: turn notifications on/off for this device. */
 export function PushSettings() {
@@ -69,14 +71,16 @@ export function PushSettings() {
         )}
       </View>
       <AppText variant="caption" color={colors.textSecondary}>
-        {HINT[state]}
+        {!pushSends && (state === 'on' || state === 'off') ? NOT_SENDING : HINT[state]}
       </AppText>
       {state === 'off' && <Button label={busy ? 'Turning on…' : 'Turn on notifications'} onPress={() => run(enablePush)} disabled={busy} />}
       {state === 'on' && (
         <View style={styles.row}>
-          <View style={{ flex: 1 }}>
-            <Button label="Send a test" variant="secondary" onPress={test} disabled={busy} />
-          </View>
+          {pushSends && (
+            <View style={{ flex: 1 }}>
+              <Button label="Send a test" variant="secondary" onPress={test} disabled={busy} />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Button label="Turn off" variant="secondary" onPress={() => run(disablePush)} disabled={busy} />
           </View>

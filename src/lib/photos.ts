@@ -2,14 +2,14 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
+import { photoStorage } from './photo-storage';
 import { forgetPhotoUrl, getPhotoUrl, isDirectUri, photosWithoutThumb, thumbPathOf } from './photo-urls';
-import { PHOTO_BUCKET, supabase } from './supabase';
 
 /** `gif: true` = an animated GIF kept as-is (not turned into a still JPEG). */
 export type PickedPhoto = { uri: string; gif?: boolean };
 
 const MAX_SIDE = 1600; // px — keeps each photo around 200–400 KB
-const MAX_GIF_BYTES = 8 * 1024 * 1024; // bigger GIFs become a still photo instead
+const MAX_GIF_BYTES = photoStorage?.maxGifBytes ?? 8 * 1024 * 1024; // bigger GIFs become a still photo instead
 
 const isGifAsset = (a: ImagePicker.ImagePickerAsset) =>
   a.mimeType === 'image/gif' || /\.gif$/i.test(a.fileName ?? '') || a.uri.startsWith('data:image/gif');
@@ -43,7 +43,6 @@ export async function pickPhotos(limit = 10): Promise<PickedPhoto[]> {
 }
 
 const THUMB_SIDE = 400; // px, the shorter side — sharp enough for cards and grids
-const CACHE_FOREVER = '31536000'; // photo paths never change, so browsers may keep them for a year
 
 /** Makes a small JPEG (shorter side 400px) from a local/remote image URI. */
 async function makeThumb(uri: string): Promise<string> {
@@ -58,46 +57,23 @@ async function makeThumb(uri: string): Promise<string> {
   return saved.uri;
 }
 
-async function putObject(path: string, uri: string, upsert = false, contentType = 'image/jpeg') {
-  const body = await (await fetch(uri)).arrayBuffer();
-  const { error } = await supabase!.storage.from(PHOTO_BUCKET).upload(path, body, {
-    contentType,
-    cacheControl: CACHE_FOREVER,
-    upsert,
-  });
-  if (error) throw error;
-}
-
 /** Animated GIFs get no still thumbnail, so lists show them moving too. */
 export const isGifPath = (path: string) => /\.gif$/i.test(path);
 
 /**
- * Uploads one compressed photo (+ its 400px thumbnail) to Supabase Storage
+ * Uploads one compressed photo (+ its 400px thumbnail) to the server
  * and returns the photo's storage path. GIFs are uploaded unchanged, without a thumbnail.
  */
 export async function uploadPhoto(uri: string, folder: string, opts: { gif?: boolean } = {}): Promise<string> {
-  if (!supabase) return uri; // local mode: keep the local URI
-  const name = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  if (opts.gif) {
-    const path = `${name}.gif`;
-    await putObject(path, uri, false, 'image/gif');
-    return path;
-  }
-  const path = `${name}.jpg`;
-  await putObject(path, uri);
-  try {
-    await putObject(thumbPathOf(path), await makeThumb(uri));
-  } catch {
-    // A missing thumbnail is fine: lists fall back to the original.
-  }
-  return path;
+  if (!photoStorage) return uri; // local mode: keep the local URI
+  return photoStorage.upload(uri, folder, !!opts.gif, () => makeThumb(uri));
 }
 
 /** Deletes photos together with their thumbnails. */
 export async function deletePhotos(paths: string[]) {
   const stored = paths.filter((p) => !isDirectUri(p));
-  if (!supabase || stored.length === 0) return;
-  await supabase.storage.from(PHOTO_BUCKET).remove([...stored, ...stored.map(thumbPathOf)]);
+  if (!photoStorage || stored.length === 0) return;
+  await photoStorage.remove(stored);
 }
 
 /**
@@ -105,7 +81,7 @@ export async function deletePhotos(paths: string[]) {
  * Returns how many were created. `onProgress(done, total)` is called as it goes.
  */
 export async function createMissingThumbs(paths: string[], onProgress?: (done: number, total: number) => void) {
-  if (!supabase) return 0;
+  if (!photoStorage?.uploadThumb) return 0; // demo mode, or the server makes them itself
   const todo = await photosWithoutThumb([...new Set(paths.filter((p) => !isDirectUri(p) && !isGifPath(p)))]);
   let done = 0;
   onProgress?.(0, todo.length);
@@ -116,7 +92,7 @@ export async function createMissingThumbs(paths: string[], onProgress?: (done: n
         // Load the original through a local object URL so image processing works on web.
         const blob = await (await fetch(url)).blob();
         const local = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : url;
-        await putObject(thumbPathOf(path), await makeThumb(local), true);
+        await photoStorage.uploadThumb(path, await makeThumb(local));
         if (local !== url) URL.revokeObjectURL(local);
         forgetPhotoUrl(thumbPathOf(path));
       } catch {

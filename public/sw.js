@@ -58,6 +58,28 @@ async function cacheFirst(request, cacheName, limit) {
   return res;
 }
 
+/** Signed links from our own backend: "/photos/<path>.jpg?exp=…&sig=…", possibly on another origin. */
+const isApiPhoto = (url) =>
+  /\/photos\/.+\.(jpe?g|png|webp|gif)$/i.test(url.pathname) && url.searchParams.has('exp') && url.searchParams.has('sig');
+
+// <img> asks without CORS, which hides whether the answer was an error. Ask with CORS, so only real photos are saved.
+async function apiPhoto(request) {
+  const cache = await caches.open(PHOTOS);
+  const hit = await cache.match(request.url);
+  if (hit) return hit;
+  let res;
+  try {
+    res = await fetch(request.url, { mode: 'cors', credentials: 'omit' });
+  } catch {
+    return fetch(request);
+  }
+  if (res.ok) {
+    cache.put(request.url, res.clone());
+    trim(PHOTOS, MAX_PHOTOS);
+  }
+  return res;
+}
+
 async function networkFirstPage(request) {
   const cache = await caches.open(SHELL);
   try {
@@ -86,7 +108,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never cache Supabase data, auth or realtime.
+  if (isApiPhoto(url)) {
+    event.respondWith(apiPhoto(req));
+    return;
+  }
+
+  // Never cache data, auth or realtime (Supabase or our own backend).
   if (url.origin !== self.location.origin) {
     if (url.hostname.endsWith('fonts.gstatic.com') || url.hostname.endsWith('fonts.googleapis.com')) {
       event.respondWith(cacheFirst(req, STATIC));
