@@ -8,7 +8,11 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
+import {
+  CurrentUser,
+  PasswordResetService,
+  Public,
+} from '@nestjs/authentication';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import type { AuthUser } from './auth.types.js';
@@ -19,16 +23,22 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const newPassword = z.string().min(8).max(200);
 const passwordSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(8).max(200),
+  newPassword,
+});
+const forgotSchema = z.object({ email: z.email().max(320) });
+const resetSchema = z.object({
+  token: z.string().min(1).max(200),
+  newPassword,
 });
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly users: UsersService,
-    private readonly tokens: TokenService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
   /** POST /auth/login — at most 5 tries per minute per IP. */
@@ -42,17 +52,46 @@ export class AuthController {
   ) {
     const user = await this.users.verify(body.email, body.password);
     if (!user) throw new UnauthorizedException('Wrong email or password');
-    const { accessToken } = await this.tokens.issue(user.id, {
-      method: 'password',
-    });
-    return { accessToken, user };
+    return this.users.startSession(user.id);
   }
 
-  /** POST /auth/password — a wrong current password is a 400: the token itself is still fine. */
+  /** POST /auth/forgot-password — the same answer whether or not the email has an account. */
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
+  @Post('forgot-password')
+  @HttpCode(204)
+  forgotPassword(
+    @Body({ schema: forgotSchema }) { email }: z.infer<typeof forgotSchema>,
+  ) {
+    this.passwordReset.request(email);
+  }
+
+  /** POST /auth/reset-password — with the token from the emailed link; also signs in. */
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('reset-password')
+  @HttpCode(200)
+  async resetPassword(
+    @Body({ schema: resetSchema }) body: z.infer<typeof resetSchema>,
+  ) {
+    const done = await this.passwordReset.reset(body.token, body.newPassword);
+    if (!done)
+      throw new BadRequestException(
+        'This link has expired or was already used. Ask for a new one.',
+      );
+    return this.users.startSession(done.userId);
+  }
+
+  /**
+   * POST /auth/password — signs out every other device; this one gets a new token.
+   * A wrong current password is a 400: the token itself is still fine.
+   */
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('password')
-  @HttpCode(204)
+  @HttpCode(200)
   async changePassword(
     @CurrentUser() user: AuthUser,
     @Body({ schema: passwordSchema }) body: z.infer<typeof passwordSchema>,
@@ -63,6 +102,7 @@ export class AuthController {
       body.newPassword,
     );
     if (!changed) throw new BadRequestException('Wrong current password');
+    return this.users.startSession(user.id);
   }
 
   /** GET /auth/me — who is signed in. */

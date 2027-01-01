@@ -67,6 +67,7 @@ describe('Auth (e2e)', () => {
       .expect(200);
     expect(me.body).toMatchObject({ id: userId, email });
     expect(me.body).not.toHaveProperty('passwordHash');
+    expect(me.body).not.toHaveProperty('tokenVersion');
   });
 
   it('refuses a wrong password', async () => {

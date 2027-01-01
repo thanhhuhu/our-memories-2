@@ -16,6 +16,7 @@ import {
   check,
   date,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -39,7 +40,23 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   name: text('name'),
   avatarPath: text('avatar_path'),
+  /** Written into every token. Raising it signs out all devices (new password). */
+  tokenVersion: integer('token_version').notNull().default(0),
   createdAt: createdAt(),
+});
+
+// "Forgot password" links. Only the SHA-256 of the token in the link is kept.
+export const emailTokens = pgTable('email_tokens', {
+  id: text('id').primaryKey(),
+  purpose: text('purpose').notNull(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  /** Changes with the password, so a link stops working after any password change. */
+  fingerprint: text('fingerprint'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
 // ---------- Story ----------
@@ -233,5 +250,7 @@ export type Chapter = typeof chapters.$inferSelect;
 export type Memory = typeof memories.$inferSelect;
 export type JournalEntry = typeof journalEntries.$inferSelect;
 export type BucketItem = typeof bucketItems.$inferSelect;
+export type BucketTodo = typeof bucketTodos.$inferSelect;
+export type BucketSaving = typeof bucketSavings.$inferSelect;
 export type Snap = typeof snaps.$inferSelect;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
