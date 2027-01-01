@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { DrizzleModule } from '@nestjs/drizzle';
 import { createObserveModule } from '@nestjs/observe';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { AuthModule } from './auth/auth.module.js';
 import * as schema from './db/schema.js';
 import { HealthModule } from './health/health.module.js';
 
@@ -32,7 +33,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
 
     HealthModule,
-    // Step 2+: AuthModule, ChaptersModule, MemoriesModule… (see README.md)
+    AuthModule,
+    // Step 3+: ChaptersModule, MemoriesModule… (see README.md)
   ],
 })
 export class AppModule {}
