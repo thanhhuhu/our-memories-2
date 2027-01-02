@@ -24,6 +24,8 @@ Tên miền phải ở trạng thái **Active** trong Cloudflare.
    | `thu` + `congvacun.xyz` | `http://web:80` |
    | `api-thu` + `congvacun.xyz` | `http://api:3000` |
 
+Muốn mở thẳng bằng `congvacun.xyz`: thêm dòng thứ ba, để trống Subdomain, Service URL `http://web:80`. Địa chỉ đó phải có trong `EXTRA_ORIGINS`.
+
 Cloudflare tự tạo bản ghi DNS.
 
 ## 2. Chạy

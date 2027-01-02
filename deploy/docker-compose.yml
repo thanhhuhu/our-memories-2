@@ -29,7 +29,7 @@ services:
       PORT: 3000
       TRUST_PROXY: '1'
       JWT_SECRET: ${JWT_SECRET:?fill in deploy/.env}
-      CORS_ORIGINS: ${APP_URL:?fill in deploy/.env}
+      CORS_ORIGINS: ${APP_URL:?fill in deploy/.env},${EXTRA_ORIGINS:-}
       APP_URL: ${APP_URL}
       COUPLE_START_DATE: ${COUPLE_START_DATE:-2022-05-04}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
