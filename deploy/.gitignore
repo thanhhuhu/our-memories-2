@@ -1,5 +1,6 @@
 .env
 .env.*
 !.env.example
+!.env.trial.example
 backups/
 backup.log

@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!app.json
+!metro.config.js
+!tsconfig.json
+!assets
+!public
+!src
+!deploy/Caddyfile.web
